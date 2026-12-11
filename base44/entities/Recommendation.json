@@ -117,6 +117,13 @@
     "oasisMessageId": {
       "type": "string"
     },
+    "reportEmailedTo": {
+      "type": "string",
+      "description": "Masked address the report was emailed to on approval"
+    },
+    "reportEmailError": {
+      "type": "string"
+    },
     "status": {
       "type": "string",
       "enum": [
