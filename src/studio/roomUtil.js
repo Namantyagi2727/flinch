@@ -1,6 +1,6 @@
 export const ROLE_NAMES = { signal: "Signal Analyst", scene: "Scene Reader", researcher: "Researcher", strategist: "Format Strategist", guard: "Brand Guard", scorer: "Scorer" };
 export const ROLE_ORDER = ["signal", "scene", "researcher", "strategist", "guard", "scorer"];
-const BY_TYPE = { moments: "signal", scenes: "scene", research: "researcher", proposals: "strategist", changes: "strategist", strategy: "strategist", guard: "guard", brand_check: "guard", checks: "guard", recommendation: "scorer", scores: "scorer" };
+const BY_TYPE = { moments: "signal", scenes: "scene", research: "researcher", proposals: "strategist", changes: "strategist", format_changes: "strategist", strategy: "strategist", guard: "guard", brand_check: "guard", checks: "guard", recommendation: "scorer", scores: "scorer" };
 
 /** Which teammate wrote a room message: the sender id when the backend matched it, else the block type, else the name. */
 export function roleOf(m) {
