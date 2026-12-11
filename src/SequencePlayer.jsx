@@ -53,20 +53,33 @@ export default function SequencePlayer({ format, playing, runKey = 0, onSecond, 
   );
 }
 
+// First-frame still for a video asset, served from this site: stills/<file name without the upload hash>.jpg
+const stillFor = (url) => {
+  const name = String(url || "").split("/").pop().split("?")[0].replace(/^[0-9a-f]{16,}_/i, "").replace(/\.[a-z0-9]+$/i, "");
+  return name ? `/stills/${name}.jpg` : undefined;
+};
+
 function Shot({ shot, active, playing }) {
   const v = useRef(null);
+  const [failed, setFailed] = useState(false); // the phone refused to play this clip: show its still instead
   useEffect(() => {
     const el = v.current;
     if (!el) return;
+    // iOS only autoplays a video that is muted and inline as real attributes, not just React props.
+    el.muted = true;
+    el.defaultMuted = true;
+    el.setAttribute("muted", "");
+    el.setAttribute("playsinline", "");
+    el.setAttribute("webkit-playsinline", "");
     if (playing) {
-      el.currentTime = 0;
-      el.play().catch(() => {});
+      try { el.currentTime = 0; } catch { /* not loaded yet */ }
+      const p = el.play();
+      if (p && p.catch) p.catch(() => setFailed(true));
     } else el.pause();
   }, [playing]);
   const style = { opacity: active ? 1 : 0 };
-  return shot.assetKind === "video" ? (
-    <video ref={v} src={shot.assetUrl} muted playsInline preload="auto" style={style} />
-  ) : (
-    <img src={shot.assetUrl} alt="" style={style} />
-  );
+  if (shot.assetKind !== "video") return <img src={shot.assetUrl} alt="" style={style} />;
+  const poster = stillFor(shot.assetUrl);
+  if (failed) return <img src={poster} alt="" style={style} />;
+  return <video ref={v} src={shot.assetUrl} poster={poster} muted playsInline preload="auto" style={style} onError={() => setFailed(true)} />;
 }
