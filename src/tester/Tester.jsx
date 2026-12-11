@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { call } from "../api.js";
 import SequencePlayer, { TOTAL_SECONDS } from "../SequencePlayer.jsx";
+import "./tester.css";
 import { createSampler, loadTracker, startCamera, stopCamera } from "./face.js";
 
 // Tester flow: consent -> tier -> camera check -> feed (4 formats, random order) -> thanks. No questions.
@@ -19,7 +20,7 @@ function testerId() {
 
 function Progress({ step }) {
   const at = STEPS.indexOf(step);
-  return <div className="steps" aria-label={`Step ${at + 1} of ${STEPS.length}`}>{STEPS.map((s, i) => <i key={s} className={i <= at ? "on" : ""} />)}</div>;
+  return <div className="tx-steps" role="img" aria-label={`Step ${at + 1} of ${STEPS.length}`}>{STEPS.map((s, i) => <i key={s} className={i <= at ? "on" : ""} />)}</div>;
 }
 
 export default function Tester() {
@@ -80,77 +81,96 @@ export default function Tester() {
     setStep("thanks");
   };
 
+  const camStep = step === "camera";
+  const frameOn = camStep && cam.state === "ready";
+  const Wordmark = () => <div className="tx-brand">flinch<span>.</span></div>;
   return (
-    <div className="viewer">
+    <div className="tx-root">
       {/* The camera feed stays on this phone. It is shown only during the camera check and is never recorded. */}
-      <video ref={videoEl} className={step === "camera" && cam.state === "ready" ? "selfcheck" : "hiddencam"} muted playsInline />
+      <div className={frameOn ? "tx-frame" : "tx-frame tx-frame-off"}>
+        <video ref={videoEl} muted playsInline />
+        {frameOn ? <div className="tx-guide" aria-hidden="true" /> : null}
+      </div>
       {step === "feed" && session ? (
         <Feed session={session} sampler={cam.state === "ready" ? sampler.current : null} onDone={() => { localStorage.setItem(`flinch.done.${briefId}`, "1"); finish(); }} />
+      ) : camStep ? (
+        <>
+          <div className="tx-pane tx-head">
+            <Wordmark />
+            <Progress step={step} />
+            <h1>Camera check</h1>
+            <p className="tx-lede">Hold your phone the way you normally would and face a light. Keep your face inside the outline.</p>
+          </div>
+          <div className="tx-pane tx-mid">
+            {cam.state === "starting" || cam.state === "idle" ? (
+              <div className="tx-loading" role="status"><span className="tx-spin" aria-hidden="true" /><span>Starting face tracking on your phone. Allow the camera when asked.</span></div>
+            ) : null}
+            {cam.state === "ready" ? <FaceStatus sampler={sampler.current} /> : null}
+            {cam.state === "off" ? (
+              <div className="tx-alert tx-warn" role="alert">
+                <b>{/permission/i.test(cam.error) ? "Camera access was denied" : "Camera unavailable"}</b>
+                {cam.error} You can still take part: we'll only record how long you watch each ad, and you'll be counted separately from camera testers.
+              </div>
+            ) : null}
+            {error ? <div className="tx-alert tx-bad" role="alert">{error}</div> : null}
+          </div>
+          <div className="tx-pane tx-foot">
+            {cam.state === "off" ? <button className="tx-btn tx-secondary" onClick={openCamera}>Try the camera again</button> : null}
+            <button className="tx-btn tx-primary" onClick={begin} disabled={busy || cam.state === "starting" || cam.state === "idle"}>
+              {busy ? "Starting…" : cam.state === "off" ? "Continue without camera" : "Start watching"}
+            </button>
+            <p className="tx-note">Swipe up, or tap Skip, any time you'd scroll past an ad in real life.</p>
+          </div>
+        </>
       ) : (
-        <div className="pane">
-          <div className="brand">Flinch</div>
-          <Progress step={step} />
+        <div className="tx-pane tx-page">
+          <Wordmark />
+          {step !== "thanks" && step !== "left" ? <Progress step={step} /> : null}
           {step === "consent" && (
             <>
-              <h1>Watch four short ads. That's all.</h1>
-              <p>Four clips of six seconds each. No questions afterwards.</p>
-              <ul className="list">
+              <h1>Your attention matters.</h1>
+              <p className="tx-lede">You'll watch four short ads, six seconds each. No questions afterwards.</p>
+              <ul className="tx-list">
                 <li><b>Your front camera</b>It will be used to detect whether you are looking at the screen and how your face moves. This happens on your phone.</li>
                 <li><b>What is sent</b>No video or image is stored or sent. Only numbers are sent, once per second.</li>
                 <li><b>Who you are</b>We don't ask for your name. A random code on this phone stops you being counted twice.</li>
               </ul>
-              <div className="spacer" />
-              <button className="btn hot block" onClick={() => setStep("tier")}>I agree, continue</button>
-              <button className="btn ghost block" style={{ marginTop: "0.6rem" }} onClick={() => setStep("left")}>No thanks, leave</button>
-              <p className="note">Nothing has been recorded.</p>
+              <div className="tx-spacer" />
+              <button className="tx-btn tx-primary" onClick={() => setStep("tier")}>I agree, continue</button>
+              <button className="tx-btn tx-ghost" onClick={() => setStep("left")}>No thanks, leave</button>
+              <p className="tx-note">Nothing has been recorded.</p>
             </>
           )}
           {step === "left" && (
             <>
               <h1>No problem.</h1>
-              <p>Nothing was recorded and the camera was never turned on. You can close this page.</p>
-              <div className="spacer" />
-              <button className="btn ghost block" onClick={() => setStep("consent")}>Go back</button>
+              <p className="tx-lede">Nothing was recorded and the camera was never turned on. You can close this page.</p>
+              <div className="tx-spacer" />
+              <button className="tx-btn tx-secondary" onClick={() => setStep("consent")}>Go back</button>
             </>
           )}
           {step === "tier" && (
             <>
               <h1>How are you taking part?</h1>
-              <button className={`choice ${tier === "phone" ? "on" : ""}`} onClick={() => setTier("phone")} aria-pressed={tier === "phone"}>
-                <b>Phone only</b><span>Camera signals and watch time.</span>
-              </button>
-              <button className={`choice ${tier === "phone_watch" ? "on" : ""}`} onClick={() => setTier("phone_watch")} aria-pressed={tier === "phone_watch"}>
-                <b>Phone and smartwatch <em>coming soon</em></b>
-                <span>Would add heart rate from your watch. That needs an installed app, which isn't built yet, so today no heart rate is read and your session runs as phone only. We just record that you'd choose this.</span>
-              </button>
-              <div className="spacer" />
-              <button className="btn hot block" onClick={() => { setStep("camera"); openCamera(); }}>Continue</button>
-            </>
-          )}
-          {step === "camera" && (
-            <>
-              <h1>Camera check</h1>
-              {cam.state === "starting" ? <div className="thinking"><span className="dots"><i /><i /><i /></span><span>Starting face tracking on your phone… allow the camera when asked.</span></div> : null}
-              {cam.state === "ready" ? <FaceStatus sampler={sampler.current} /> : null}
-              {cam.state === "off" ? (
-                <div className="warnmsg">
-                  {cam.error} You can still take part: we'll only record how long you watch each ad, and you'll be counted separately from camera testers.
-                </div>
-              ) : null}
-              {error ? <div className="error" role="alert">{error}</div> : null}
-              <div className="spacer" />
-              {cam.state === "off" ? <button className="btn block" onClick={openCamera}>Try the camera again</button> : null}
-              <button className="btn hot block" onClick={begin} disabled={busy || cam.state === "starting" || cam.state === "idle"}>
-                {busy ? "Starting…" : cam.state === "off" ? "Continue without camera" : "Start watching"}
-              </button>
-              <p className="note">Swipe up, or tap Skip, any time you'd scroll past an ad in real life.</p>
+              <div className="tx-choices">
+                <button className={`tx-choice ${tier === "phone" ? "on" : ""}`} onClick={() => setTier("phone")} aria-pressed={tier === "phone"}>
+                  <b>Phone only</b><span>Camera signals and watch time.</span>
+                </button>
+                <button className="tx-choice" disabled aria-disabled="true">
+                  <b>Phone and smartwatch <em>Coming soon</em></b>
+                  <span>Not available yet.</span>
+                </button>
+              </div>
+              <div className="tx-spacer" />
+              <button className="tx-btn tx-primary" onClick={() => { setStep("camera"); openCamera(); }}>Continue</button>
             </>
           )}
           {step === "thanks" && (
             <>
+              <div className="tx-check" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></div>
               <h1>Thank you. That's everything.</h1>
-              <p>Your camera is off again. Only numbers were sent: no video, no image, no name.</p>
-              <p className="note">This phone has been counted once for this test.</p>
+              <p className="tx-lede">Your camera is off again. Only numbers were sent: no video, no image, no name.</p>
+              <p className="tx-note">This phone has been counted once for this test.</p>
             </>
           )}
         </div>
@@ -167,10 +187,10 @@ function FaceStatus({ sampler }) {
   }, [sampler]);
   return (
     <>
-      <p className="note">This preview is only on your phone. It isn't recorded or sent.</p>
-      <ul className="list">
-        <li><b>{live.face ? "✓ We can see a face" : "✗ No face found yet"}</b>{live.face ? "The light is good enough." : "Hold the phone in front of you and face a light."}</li>
-        <li><b>{live.looking ? "✓ You're looking at the screen" : "… Look at the screen"}</b>Hold the phone the way you normally would.</li>
+      <p className="tx-note">This preview is only on your phone. It isn't recorded or sent.</p>
+      <ul className="tx-status">
+        <li className={live.face ? "ok" : "wait"}><b>{live.face ? "We can see a face" : "No face found yet"}</b><span>{live.face ? "The light is good enough." : "Hold the phone in front of you and face a light."}</span></li>
+        <li className={live.looking ? "ok" : "wait"}><b>{live.looking ? "You're looking at the screen" : "Look at the screen"}</b><span>Hold the phone the way you normally would.</span></li>
       </ul>
     </>
   );
@@ -236,33 +256,34 @@ function Feed({ session, sampler, onDone }) {
 
   if (sendError && done.current && last) {
     return (
-      <div className="pane">
-        <div className="brand">Flinch</div>
+      <div className="tx-pane tx-page">
+        <div className="tx-brand">flinch<span>.</span></div>
         <h1>Almost done</h1>
-        <div className="error" role="alert">{sendError} Check your connection and try again; you won't need to rewatch anything.</div>
-        <div className="spacer" />
-        <button className="btn hot block" disabled={sending} onClick={async () => (await flush()) && onDone()}>{sending ? "Sending…" : "Send my results"}</button>
+        <div className="tx-alert tx-bad" role="alert"><b>Results not sent</b>{sendError} Check your connection and try again; you won't need to rewatch anything.</div>
+        <div className="tx-spacer" />
+        <button className="tx-btn tx-primary" disabled={sending} onClick={async () => (await flush()) && onDone()}>{sending ? "Sending…" : "Send my results"}</button>
       </div>
     );
   }
 
   return (
     <div
-      className="testfeed"
+      className="tx-feed"
       onTouchStart={(e) => (touchY.current = e.touches[0].clientY)}
       onTouchEnd={(e) => {
         if (touchY.current != null && touchY.current - e.changedTouches[0].clientY > 60 && !gap) close(false);
         touchY.current = null;
       }}
     >
-      <div className="hud">
-        <span className="pill">{index + 1} of {session.formats.length}</span>
-        <button className="pill" onClick={() => !gap && close(false)}>Skip ↑</button>
+      <div className="tx-hud">
+        <div className="tx-segs" role="img" aria-label={`Ad ${index + 1} of ${session.formats.length}`}>{session.formats.map((f, i) => <i key={f.id} className={i < index ? "done" : i === index ? "cur" : ""} />)}</div>
+        <span className="tx-count">{index + 1} of {session.formats.length}</span>
+        <button className="tx-skip" onClick={() => !gap && close(false)}>Skip</button>
       </div>
-      {gap ? <div className="gap">Next ad…</div> : (
+      {gap ? <div className="tx-gap">Next ad</div> : (
         <SequencePlayer key={format.id} format={format} playing onSecond={onSecond} onEnd={() => close(true)} />
       )}
-      {sendError ? <div className="feednote">Connection problem. We'll retry sending at the end.</div> : null}
+      {sendError ? <div className="tx-feednote" role="status">Connection problem. We'll retry sending at the end.</div> : null}
     </div>
   );
 }

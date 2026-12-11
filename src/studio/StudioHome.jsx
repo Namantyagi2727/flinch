@@ -35,38 +35,40 @@ function Home({ user }) {
   };
 
   return (
-    <div className="studio">
-      <header className="masthead">
-        <span className="logo">Flinch<span>.</span></span>
-        <span className="row note">{userName(user)}<button className="btn ghost small" onClick={() => base44.auth.logout()}>Sign out</button></span>
+    <div className="home">
+      <header className="homebar">
+        <span><span className="wordmark">flinch<span>.</span></span><div className="descriptor">Creative Intelligence</div></span>
+        <span className="who">{userName(user)}<button className="btn ghost small" onClick={() => base44.auth.logout()}>Sign out</button></span>
       </header>
-      <h1 style={{ margin: "1.5rem 0 0.4rem", maxWidth: "46rem" }}>Flinch makes the ad formats, watches real people watch them, and tells you which one to run and why.</h1>
-      <p className="note" style={{ maxWidth: "44rem" }}>
-        Give it a product, brand rules and a few assets. It generates four 6-second openings, testers watch them on their phones while the front camera reads attention and facial response on the device, and a research room of AI teammates in Oasis studies every flinch moment and recommends one format for a person to approve.
-      </p>
-      {error ? <div className="error" role="alert">{error}</div> : null}
-      <div className="grid2" style={{ marginTop: "1.2rem" }}>
-        <div className="card">
-          <h2>Briefs</h2>
-          {briefs === null && !error ? <p className="note">Loading…</p> : null}
-          {briefs?.length === 0 ? <p className="note" style={{ marginTop: "0.5rem" }}>No briefs yet. Start one on the right.</p> : null}
-          <table className="t" style={{ marginTop: "0.5rem" }}>
-            <tbody>
-              {(briefs || []).map((b) => (
-                <tr key={b.id}>
-                  <td><Link to={`/studio/${b.id}/brief`}><b>{b.product}</b></Link><div className="note">{b.benefit}</div></td>
-                  <td><span className="tag muted">{b.status || "draft"}</span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <form className="card" onSubmit={create}>
-          <h2>New brief</h2>
-          <label className="field" style={{ marginTop: "0.7rem" }}><span>Product name</span><input type="text" value={product} onChange={(e) => setProduct(e.target.value)} /></label>
-          <button className="btn" disabled={busy}>{busy ? "Creating…" : "Create brief"}</button>
+      <section className="hero">
+        <h1>Your campaigns.</h1>
+        <p>Brief a product, test four 6-second openings on real viewers, and get one format to run, with the evidence behind it.</p>
+        {error ? <div className="error" role="alert">{error}</div> : null}
+        <form className="newcampaign" onSubmit={create}>
+          <label className="field"><span>New campaign: product name</span><input type="text" value={product} onChange={(e) => setProduct(e.target.value)} /></label>
+          <button className="btn hot" disabled={busy}>{busy ? "Creating…" : "Create campaign"}</button>
         </form>
-      </div>
+      </section>
+      <div className="sectionlabel">{briefs?.length ? `${briefs.length} campaign${briefs.length === 1 ? "" : "s"}` : "Campaigns"}</div>
+      {briefs === null && !error ? <p className="note" style={{ marginTop: "0.75rem" }}>Loading…</p> : null}
+      {briefs?.length === 0 ? (
+        <div className="emptystate">
+          <h2>No campaigns yet.</h2>
+          <p className="note">Name a product above to start your first brief. It will appear here with its status.</p>
+        </div>
+      ) : null}
+      {briefs?.length ? (
+        <ul className="campaigns">
+          {briefs.map((b) => (
+            <li key={b.id}>
+              <Link to={`/studio/${b.id}/brief`}>
+                <span><div className="name">{b.product}</div>{b.benefit ? <div className="benefit">{b.benefit}</div> : null}</span>
+                <span className={`tag ${b.status === "testing" ? "ok" : "muted"}`}>{b.status === "testing" ? "Open to testers" : b.status || "draft"}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }

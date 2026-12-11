@@ -1,21 +1,29 @@
 import React, { useEffect, useState } from "react";
 import { base44, call } from "../api.js";
 import { aboutMoment, prose, roleOf, ROLE_NAMES } from "./roomUtil.js";
+import "./dashboard.css";
 
-// Dashboard: engagement per second for every format, flinch moments, format scores, the recommendation and its evidence.
+// Audience Lab: engagement per second for every format, flinch moments, format rankings, the recommendation and its evidence.
 
-const COLORS = ["#e8421c", "#2f6fd6", "#1f7a4d", "#8a45c9"];
-const W = 720, H = 320, L = 44, R = 16, T = 16, B = 36;
-const x = (s) => L + (s / 5) * (W - L - R);
-const y = (v) => T + (1 - v / 100) * (H - T - B);
+const COLORS = ["var(--chart-1, #E8421C)", "var(--chart-2, #427A91)", "var(--chart-3, #95836D)", "var(--chart-4, #46836B)"];
+const SECONDS = [0, 1, 2, 3, 4, 5];
+const fmt1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : "–");
+const signed = (v) => (v == null ? "–" : `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v).toFixed(1)}`);
+const isVideo = (shot) => /video/i.test(shot?.assetKind || "") || /\.(mp4|webm|mov)(\?|$)/i.test(shot?.assetUrl || "");
+const pointId = (formatId, second) => `al-pt-${formatId}-${second}`;
 
 export default function Dashboard({ brief }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [room, setRoom] = useState([]);
   const [roomNote, setRoomNote] = useState("");
-  const [picked, setPicked] = useState(null); // {formatId, second}
+  const [picked, setPicked] = useState(null); // {formatId, second}; survives the 5 s refresh
+  const [hidden, setHidden] = useState({}); // formatId -> true; survives the 5 s refresh
+  const [hover, setHover] = useState(null); // {formatId, second}
+  const [legendHover, setLegendHover] = useState(null);
   const [realtime, setRealtime] = useState(false); // true once a Base44 realtime event has arrived
+  const [wrap, setWrap] = useState(null);
+  const [width, setWidth] = useState(720);
 
   useEffect(() => {
     let stop = false;
@@ -51,130 +59,320 @@ export default function Dashboard({ brief }) {
     return () => { stop = true; clearTimeout(timer); unsubs.forEach((u) => { try { u(); } catch { /* already closed */ } }); };
   }, [brief.id]);
 
+  // The chart is drawn at the container's pixel width so labels stay readable on a phone.
+  useEffect(() => {
+    if (!wrap) return undefined;
+    const measure = () => setWidth(Math.max(280, Math.round(wrap.clientWidth)));
+    measure();
+    if (typeof ResizeObserver === "undefined") { window.addEventListener("resize", measure); return () => window.removeEventListener("resize", measure); }
+    const ro = new ResizeObserver(measure);
+    ro.observe(wrap);
+    return () => ro.disconnect();
+  }, [wrap]);
+
   if (error && !data) return <div className="error" role="alert">Can't load results: {error}</div>;
   if (!data) return <p className="note">Loading results…</p>;
 
-  const formats = data.formats;
-  const color = (id) => COLORS[[...formats].sort((a, b) => a.key.localeCompare(b.key)).findIndex((f) => f.formatId === id) % COLORS.length];
-  const anyCamera = formats.some((f) => f.testers > 0);
+  const formats = data.formats || [];
+  const byKey = [...formats].sort((a, b) => a.key.localeCompare(b.key));
+  const color = (id) => COLORS[Math.max(0, byKey.findIndex((f) => f.formatId === id)) % COLORS.length];
+  const measured = formats.filter((f) => f.testers > 0);
+  const anyCamera = measured.length > 0;
+  const visible = byKey.filter((f) => f.testers > 0 && !hidden[f.formatId]);
   const rec = data.recommendation;
   const pickedFormat = picked && formats.find((f) => f.formatId === picked.formatId);
-  const pickedMoment = pickedFormat?.moments.find((m) => m.second === picked.second);
   const links = [...new Set([...(rec?.links || []), ...room.filter((m) => roleOf(m)).flatMap((m) => m.links || [])])];
+  const ranked = [...formats].sort((a, b) => (b.testers > 0) - (a.testers > 0) || b.score - a.score);
+  const leader = anyCamera ? ranked[0] : null;
+  const momentCount = formats.reduce((n, f) => n + f.moments.length, 0);
+  const isApproved = (f) => rec?.status === "approved" && String(rec.formatName || "").trim().toLowerCase() === f.name.trim().toLowerCase();
+  const pointOf = (f, s) => f?.perSecond.find((p) => p.second === s);
+  const deltaOf = (f, s) => { const a = pointOf(f, s), b = pointOf(f, s - 1); return a && b ? a.engagement - b.engagement : null; };
+
+  // Chart geometry, in real pixels.
+  const W = width, H = width < 520 ? 280 : 380;
+  const L = 34, R = 18, T = 30, B = 34;
+  const x = (s) => L + (s / 5) * (W - L - R);
+  const y = (v) => T + (1 - v / 100) * (H - T - B);
+  const activeId = legendHover || hover?.formatId || (pickedFormat && !hidden[pickedFormat.formatId] ? pickedFormat.formatId : null);
+  const crossSecond = hover ? hover.second : picked ? picked.second : null;
+
+  const nearest = (e) => {
+    if (!visible.length) return null;
+    const box = e.currentTarget.getBoundingClientRect();
+    const px = ((e.clientX - box.left) / box.width) * W, py = ((e.clientY - box.top) / box.height) * H;
+    const second = Math.max(0, Math.min(5, Math.round(((px - L) / (W - L - R)) * 5)));
+    let best = null, bestD = Infinity;
+    for (const f of visible) {
+      const p = pointOf(f, second);
+      if (!p) continue;
+      const d = Math.abs(y(p.engagement) - py);
+      if (d < bestD) { bestD = d; best = f; }
+    }
+    return best ? { formatId: best.formatId, second } : null;
+  };
+  const focusPoint = (formatId, second) => { setPicked({ formatId, second }); setHover({ formatId, second }); requestAnimationFrame(() => document.getElementById(pointId(formatId, second))?.focus()); };
+  const onPointKey = (e, f, s) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPicked({ formatId: f.formatId, second: s }); return; }
+    if (e.key === "Escape") { setHover(null); return; }
+    const i = visible.findIndex((v) => v.formatId === f.formatId);
+    if (e.key === "ArrowRight") { e.preventDefault(); focusPoint(f.formatId, Math.min(5, s + 1)); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); focusPoint(f.formatId, Math.max(0, s - 1)); }
+    else if (e.key === "ArrowDown" && visible.length) { e.preventDefault(); focusPoint(visible[(i + 1) % visible.length].formatId, s); }
+    else if (e.key === "ArrowUp" && visible.length) { e.preventDefault(); focusPoint(visible[(i - 1 + visible.length) % visible.length].formatId, s); }
+  };
+
+  const exportCsv = () => {
+    const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
+    const rows = [["format", "key", "second", "neuro_engagement_score", "change_from_previous_second", "away_share", "testers_with_camera", "flinch_moment"]];
+    for (const f of byKey) for (const p of f.perSecond) {
+      const d = deltaOf(f, p.second);
+      const m = f.moments.find((mm) => mm.second === p.second);
+      rows.push([q(f.name), q(f.key), p.second, f.testers ? p.engagement.toFixed(2) : "", f.testers && d != null ? d.toFixed(2) : "", f.testers ? p.awayShare.toFixed(3) : "", p.testers, q(m ? m.reason : "")]);
+    }
+    const url = URL.createObjectURL(new Blob([rows.map((r) => r.join(",")).join("\n")], { type: "text/csv" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = `flinch-per-second-${brief.id}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const hoverFormat = hover && visible.find((f) => f.formatId === hover.formatId);
+  const hoverPoint = hoverFormat && pointOf(hoverFormat, hover.second);
+  const hoverMoment = hoverFormat?.moments.find((m) => m.second === hover.second);
+
+  const recommendation = (
+    <section className={`al-panel al-rec ${rec?.status === "approved" ? "is-approved" : ""}`} aria-label="Recommendation">
+      <p className="al-eyebrow">Recommendation</p>
+      {!rec ? (
+        <>
+          <p className="al-empty-title">No recommendation yet.</p>
+          <p className="note">None yet. The Scorer recommends a format in the research room, and a person approves it there.</p>
+        </>
+      ) : (
+        <>
+          <h2 className="al-rec-title">Run {rec.formatName}.</h2>
+          <p className="al-rec-meta">
+            <span className={`tag ${rec.status === "approved" ? "ok" : "hot"}`}>{rec.status === "approved" ? "Approved" : "Rejected"} by {rec.approver}</span>{" "}
+            <span className="note">{new Date(rec.approvedAt).toLocaleString()}</span>
+          </p>
+          {rec.source === "transferred_by_hand" ? <p className="tag byhand" style={{ margin: "0.3rem 0" }}>Transferred by hand from the Oasis room</p> : <p className="note">Read from the Oasis room through the API.</p>}
+          {rec.reportEmailedTo ? <p className="note">Report emailed to {rec.reportEmailedTo} (Base44 email).</p> : rec.reportEmailError ? <p className="note">The report email was not sent: {rec.reportEmailError}</p> : null}
+          {(rec.proposedChanges || []).length ? <><h3 className="al-sub">Changes to make</h3><ul className="al-list">{rec.proposedChanges.map((c, i) => <li key={i}>{c}</li>)}</ul></> : null}
+          {rec.uncertain ? <p className="note"><b>Still uncertain:</b> {rec.uncertain}</p> : null}
+          {(rec.links || []).length ? <><h3 className="al-sub">Evidence cited</h3><ul className="al-links">{rec.links.map((u) => <li key={u}><a href={u} target="_blank" rel="noreferrer">{u}</a></li>)}</ul></> : null}
+          <details className="al-details"><summary className="note">The Scorer's full message</summary><p className="al-pre">{prose(rec.text)}</p></details>
+        </>
+      )}
+    </section>
+  );
+
+  const inspector = pickedFormat ? (() => {
+    const s = picked.second;
+    const p = pointOf(pickedFormat, s);
+    const d = deltaOf(pickedFormat, s);
+    const moment = pickedFormat.moments.find((m) => m.second === s);
+    const shotIndex = Math.min(2, Math.floor(s / 2));
+    const shot = pickedFormat.shots?.[shotIndex];
+    const said = aboutMoment(room, pickedFormat.name, s);
+    const saidLinks = [...new Set(said.flatMap((m) => m.links || []))];
+    const hasCam = pickedFormat.testers > 0 && p;
+    return (
+      <section className="al-panel al-inspector" aria-label="Moment inspector" aria-live="polite" style={{ borderTopColor: color(pickedFormat.formatId) }}>
+        <div className="al-insp-head">
+          <p className="al-eyebrow">{moment ? "Flinch moment" : "Moment inspector"}</p>
+          <button className="btn ghost small" onClick={() => setPicked(null)}>Close</button>
+        </div>
+        <h2 className="al-insp-title"><i className="al-dot" style={{ background: color(pickedFormat.formatId) }} />{pickedFormat.name}</h2>
+        <div className="al-insp-nums">
+          <div><span className="al-k">Second</span><span className="al-v">{s}s</span></div>
+          <div><span className="al-k">Score</span><span className="al-v">{hasCam ? fmt1(p.engagement) : "–"}</span></div>
+          <div><span className="al-k">vs {s > 0 ? `${s - 1}s` : "prev"}</span><span className={`al-v ${hasCam && d != null ? (d > 0 ? "is-up" : d < 0 ? "is-down" : "") : ""}`}>{hasCam ? (s === 0 ? "first" : signed(d)) : "–"}</span></div>
+        </div>
+        <div className="al-secnav" role="group" aria-label="Second">
+          {SECONDS.map((n) => <button key={n} className={n === s ? "is-on" : ""} aria-pressed={n === s} onClick={() => setPicked({ formatId: pickedFormat.formatId, second: n })}>{n}s{pickedFormat.moments.some((m) => m.second === n) ? <span className="al-flag" aria-label="flinch moment" /> : null}</button>)}
+        </div>
+        {!hasCam ? <p className="note">No camera signals for this format yet, so there is no score for this second.</p> : null}
+
+        <div className="al-shot">
+          <div className="al-thumb">
+            {shot?.assetUrl ? (isVideo(shot)
+              ? <video src={shot.assetUrl} muted playsInline preload="metadata" aria-label={`Shot ${shotIndex + 1} video`} />
+              : <img src={shot.assetUrl} alt={`Shot ${shotIndex + 1}: ${shot.assetLabel || shot.assetKind || "asset"}`} loading="lazy" />
+            ) : <span className="note">No asset</span>}
+          </div>
+          <div>
+            <span className="al-k">On screen · Shot {shotIndex + 1} of 3</span>
+            <p className="al-line">{shot?.line ? `“${shot.line}”` : "No line for this shot."}</p>
+            <p className="note">{shot?.assetLabel || shot?.assetKind || "Asset label not available"}{shotIndex === 2 && pickedFormat.cta ? ` · call to action “${pickedFormat.cta}”` : ""}</p>
+          </div>
+        </div>
+
+        <dl className="al-kv">
+          <dt>What happened</dt><dd>{moment ? moment.reason : "Not flagged as a flinch moment by the backend."}</dd>
+          <dt>Looked away or swiped</dt><dd>{hasCam ? `${Math.round(p.awayShare * 100)}% of testers` : "–"}</dd>
+          <dt>Testers counted</dt><dd>{moment ? moment.testers : p ? p.testers : 0} with camera signals</dd>
+          <dt>Signal breakdown</dt><dd className="al-muted">Only the look-away share is reported per second; the other camera signals are not broken out.</dd>
+        </dl>
+
+        {visible.length > 1 ? (
+          <>
+            <h3 className="al-sub">Same second, other formats</h3>
+            <ul className="al-compare">
+              {visible.map((f) => { const q = pointOf(f, s); const on = f.formatId === pickedFormat.formatId; return (
+                <li key={f.formatId}><button className={on ? "is-on" : ""} aria-pressed={on} onClick={() => setPicked({ formatId: f.formatId, second: s })}><i className="al-dot" style={{ background: color(f.formatId) }} /><span className="al-cname">{f.name}</span><span className="al-num">{q ? fmt1(q.engagement) : "–"}</span></button></li>
+              ); })}
+            </ul>
+          </>
+        ) : null}
+
+        <h3 className="al-sub">Research findings</h3>
+        {roomNote ? <p className="note">The room can't be read right now: {roomNote}</p> : null}
+        {!roomNote && said.length === 0 ? <p className="note">No research findings for this moment yet. The teammates haven't discussed it; send the table from the Research room page.</p> : null}
+        {said.map((m) => <div className="al-msg" key={m.id}><span className="al-who">{ROLE_NAMES[roleOf(m)]}</span><div className="al-text">{prose(m.text).slice(0, 700) || "(structured block only)"}</div></div>)}
+        {saidLinks.length ? <><h3 className="al-sub">Evidence links</h3><ul className="al-links">{saidLinks.map((u) => <li key={u}><a href={u} target="_blank" rel="noreferrer">{u}</a></li>)}</ul></> : null}
+      </section>
+    );
+  })() : null;
 
   return (
-    <>
+    <div className="al">
       {error ? <div className="error" role="alert">Results are not refreshing: {error}</div> : null}
-      <div className="card">
-        <div className="spread">
-          <h2>Neuro-Engagement Score, per second</h2>
-          <span className="row">
-            <span className="tag ok" title={realtime ? "Updates pushed by Base44 realtime" : "No realtime event yet; checking every 5 seconds"}><span className="livedot" />{realtime ? "Live · Base44 realtime" : "Live · checking every 5 s"}</span>
-            <span className="tag muted">{data.testers.completed} tester{data.testers.completed === 1 ? "" : "s"} completed</span>
-            <span className="tag muted">{data.testers.withCamera} with camera signals</span>
-            <span className="tag warn">Experimental</span>
-          </span>
+
+      <header className="al-header">
+        <div>
+          <p className="al-eyebrow">Audience Lab</p>
+          <h1 className="al-title">{brief.product || "Untitled campaign"}</h1>
         </div>
-        <p className="note" style={{ margin: "0.3rem 0" }}>An engagement score from camera signals (looking at the screen, facial movement, steady head), 0 to 100, averaged across testers. It reads the camera, not the brain. A simple starting formula, not a validated measure. Ringed points are flinch moments; click one.</p>
-        {formats.length === 0 ? <div className="warnmsg">No formats yet. Generate them on the Brief page.</div> : null}
-        {formats.length > 0 && !anyCamera ? <div className="warnmsg">No camera signals yet. {data.testers.started ? "Testers so far watched without a camera, so only watch time is counted." : "Open the test and share the tester link."}</div> : null}
-        <div className="legend">{formats.map((f) => <span key={f.formatId}><i style={{ background: color(f.formatId) }} />{f.name} <span className="note">({f.testers} testers)</span></span>)}</div>
-        <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Engagement per second for each format">
-          {[0, 25, 50, 75, 100].map((v) => <g key={v}><line className="grid" x1={L} x2={W - R} y1={y(v)} y2={y(v)} /><text x={L - 8} y={y(v) + 4} textAnchor="end">{v}</text></g>)}
-          {[0, 1, 2, 3, 4, 5].map((s) => <text key={s} x={x(s)} y={H - 12} textAnchor="middle">{s}s</text>)}
-          {[2, 4].map((s) => <line key={s} className="grid" strokeDasharray="4 4" x1={x(s) - (W - L - R) / 10} x2={x(s) - (W - L - R) / 10} y1={T} y2={H - B} />)}
-          {formats.filter((f) => f.testers > 0).map((f) => (
-            <g key={f.formatId}>
-              <polyline fill="none" stroke={color(f.formatId)} strokeWidth="3" strokeLinejoin="round" points={f.perSecond.map((p) => `${x(p.second)},${y(p.engagement)}`).join(" ")} />
-              {f.perSecond.map((p) => <circle key={p.second} cx={x(p.second)} cy={y(p.engagement)} r="3.5" fill={color(f.formatId)} />)}
-              {f.moments.map((m) => {
-                const p = f.perSecond[m.second];
-                const on = picked?.formatId === f.formatId && picked?.second === m.second;
+        <div className="al-header-tags">
+          {brief.status ? <span className="tag muted">Study: {String(brief.status).replace(/_/g, " ")}</span> : null}
+          <span className="tag ok" title={realtime ? "Updates pushed by Base44 realtime" : "No realtime event yet; checking every 5 seconds"}><span className="livedot" />{realtime ? "Live · Base44 realtime" : "Live · checking every 5 s"}</span>
+          <span className="tag warn">Experimental</span>
+        </div>
+      </header>
+
+      <dl className="al-strip">
+        <div><dt>Testers completed</dt><dd>{data.testers.completed}</dd></div>
+        <div><dt>With camera signals</dt><dd>{data.testers.withCamera}</dd></div>
+        <div><dt>Leading measured format</dt><dd className="al-strip-text">{leader ? <><i className="al-dot" style={{ background: color(leader.formatId) }} />{leader.name} <span className="al-strip-sub">{fmt1(leader.score)}</span></> : <span className="al-muted">No camera data yet</span>}</dd></div>
+        <div><dt>Flinch moments</dt><dd>{momentCount}</dd></div>
+      </dl>
+      {data.testers.completed > 0 && data.testers.completed < 10 ? <p className="warnmsg">Small sample: {data.testers.completed} tester{data.testers.completed === 1 ? "" : "s"}. Treat the ranking as a signal, not a result.</p> : null}
+
+      <div className="al-main">
+        <section className="al-panel al-chartpanel" aria-label="Neuro-Engagement Score per second">
+          <div className="al-chart-head">
+            <h2 className="al-h2">Neuro-Engagement Score, per second</h2>
+            <button className="btn ghost small" onClick={exportCsv} disabled={!formats.length}>Export CSV</button>
+          </div>
+          <p className="note al-chart-note">An engagement score from camera signals (looking at the screen, facial movement, steady head), 0 to 100, averaged across testers. It reads the camera, not the brain. A simple starting formula, not a validated measure. Ringed points are flinch moments; click any point.</p>
+          {formats.length === 0 ? <div className="warnmsg">No formats yet. Generate them on the Brief page.</div> : null}
+          {formats.length > 0 && !anyCamera ? <div className="warnmsg">No camera signals yet. {data.testers.started ? "Testers so far watched without a camera, so only watch time is counted." : "Open the test and share the tester link."}</div> : null}
+
+          <div className="al-legend" role="group" aria-label="Show or hide formats">
+            {byKey.map((f) => {
+              const off = !!hidden[f.formatId];
+              return (
+                <button key={f.formatId} className={`al-toggle ${off ? "is-off" : ""}`} aria-pressed={!off} title={off ? "Show on chart" : "Hide from chart"}
+                  onClick={() => setHidden((h) => ({ ...h, [f.formatId]: !h[f.formatId] }))}
+                  onMouseEnter={() => !off && setLegendHover(f.formatId)} onMouseLeave={() => setLegendHover(null)} onFocus={() => !off && setLegendHover(f.formatId)} onBlur={() => setLegendHover(null)}>
+                  <i className="al-swatch" style={{ background: off ? "transparent" : color(f.formatId), borderColor: color(f.formatId) }} />
+                  {f.name} <span className="al-muted">({f.testers} tester{f.testers === 1 ? "" : "s"})</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="al-chartwrap" ref={setWrap}>
+            <svg className="al-chart" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Neuro-Engagement Score at each measured second, 0 to 5, for each format. Use arrow keys on a point to move between seconds and formats."
+              onPointerMove={(e) => setHover(nearest(e))} onPointerDown={(e) => setHover(nearest(e))} onPointerLeave={(e) => e.pointerType === "mouse" && setHover(null)}
+              onClick={(e) => { const n = nearest(e); if (n) setPicked(n); }}>
+              {[0, 25, 50, 75, 100].map((v) => <g key={v}><line className="al-grid" x1={L} x2={W - R} y1={y(v)} y2={y(v)} /><text className="al-axis" x={L - 8} y={y(v) + 4} textAnchor="end">{v}</text></g>)}
+              {SECONDS.map((s) => <text key={s} className={`al-axis ${crossSecond === s ? "is-on" : ""}`} x={x(s)} y={H - 12} textAnchor="middle">{s}s</text>)}
+              {[2, 4].map((s) => <line key={s} className="al-shotline" x1={x(s)} x2={x(s)} y1={T - 14} y2={H - B} />)}
+              {[0, 2, 4].map((s, i) => <text key={s} className="al-shotlabel" x={x(s) + (s === 0 ? 0 : 6)} y={T - 12}>Shot {i + 1}</text>)}
+              {crossSecond != null ? <line className="al-cross" x1={x(crossSecond)} x2={x(crossSecond)} y1={T} y2={H - B} /> : null}
+              {visible.map((f) => {
+                const dim = activeId && activeId !== f.formatId;
                 return (
-                  <g key={m.second} className="marker" tabIndex="0" role="button" aria-label={`Flinch moment, ${f.name}, second ${m.second}`} onClick={() => setPicked({ formatId: f.formatId, second: m.second })} onKeyDown={(e) => e.key === "Enter" && setPicked({ formatId: f.formatId, second: m.second })}>
-                    <circle cx={x(p.second)} cy={y(p.engagement)} r="16" fill="transparent" />
-                    <circle cx={x(p.second)} cy={y(p.engagement)} r={on ? 11 : 9} fill={on ? color(f.formatId) : "#fffdf8"} stroke={color(f.formatId)} strokeWidth="3" />
-                    <text x={x(p.second)} y={y(p.engagement) + 4} textAnchor="middle" style={{ fill: on ? "#fff" : color(f.formatId), fontWeight: 800, fontSize: 11 }}>{m.direction === "up" ? "▲" : m.direction === "down" ? "▼" : "!"}</text>
+                  <g key={f.formatId} className="al-series" opacity={dim ? 0.22 : 1}>
+                    <polyline fill="none" stroke={color(f.formatId)} strokeWidth={activeId === f.formatId ? 2.5 : 1.5} strokeLinejoin="round" strokeLinecap="round" points={f.perSecond.map((p) => `${x(p.second)},${y(p.engagement)}`).join(" ")} />
+                    {f.perSecond.map((p) => {
+                      const m = f.moments.find((mm) => mm.second === p.second);
+                      const on = picked?.formatId === f.formatId && picked?.second === p.second;
+                      const d = deltaOf(f, p.second);
+                      const cx = x(p.second), cy = y(p.engagement);
+                      return (
+                        <g key={p.second} id={pointId(f.formatId, p.second)} className={`al-point ${on ? "is-on" : ""}`} tabIndex="0" role="button" aria-pressed={on}
+                          aria-label={`${f.name}, second ${p.second}, score ${fmt1(p.engagement)}${d != null ? `, ${signed(d)} from the previous second` : ""}${m ? `, flinch moment: ${m.reason}` : ""}`}
+                          onFocus={() => setHover({ formatId: f.formatId, second: p.second })} onBlur={() => setHover(null)} onKeyDown={(e) => onPointKey(e, f, p.second)}>
+                          <circle cx={cx} cy={cy} r="14" fill="transparent" />
+                          {m ? <circle cx={cx} cy={cy} r={on ? 11 : 9} fill="var(--surface, #fff)" stroke={color(f.formatId)} strokeWidth="2" /> : null}
+                          {on && !m ? <circle cx={cx} cy={cy} r="8" fill="none" stroke={color(f.formatId)} strokeWidth="1.5" /> : null}
+                          <circle cx={cx} cy={cy} r={m ? 4 : on ? 5 : 4} fill={color(f.formatId)} stroke="var(--surface, #fff)" strokeWidth="1" />
+                          {m ? <text className="al-glyph" x={cx} y={cy - 14} textAnchor="middle" style={{ fill: color(f.formatId) }}>{m.direction === "up" ? "▲" : m.direction === "down" ? "▼" : "!"}</text> : null}
+                        </g>
+                      );
+                    })}
                   </g>
                 );
               })}
-            </g>
-          ))}
-        </svg>
-        <p className="note">Dashed lines mark the shot changes at 2s and 4s.</p>
-      </div>
-
-      {pickedFormat && pickedMoment ? (
-        <div className="card" style={{ borderColor: color(pickedFormat.formatId), borderWidth: "2.5px" }}>
-          <div className="spread"><h2>Flinch moment: {pickedFormat.name}, second {pickedMoment.second}</h2><button className="btn ghost small" onClick={() => setPicked(null)}>Close</button></div>
-          {(() => {
-            const shotIndex = Math.min(2, Math.floor(pickedMoment.second / 2));
-            const shot = pickedFormat.shots[shotIndex];
-            const said = aboutMoment(room, pickedFormat.name, pickedMoment.second);
-            return (
-              <div className="grid2" style={{ marginTop: "0.6rem" }}>
-                <dl className="kv">
-                  <dt>What happened</dt><dd>{pickedMoment.reason}</dd>
-                  <dt>Testers</dt><dd>{pickedMoment.testers}</dd>
-                  <dt>On screen</dt><dd>Shot {shotIndex + 1} of 3 ({shot?.assetLabel || shot?.assetKind}), line "{shot?.line}"{shotIndex === 2 ? `, call to action "${pickedFormat.cta}"` : ""}</dd>
-                </dl>
-                <div>
-                  <h3>What the research room said</h3>
-                  {roomNote ? <p className="note">The room can't be read right now: {roomNote}</p> : null}
-                  {!roomNote && said.length === 0 ? <p className="note">The teammates haven't discussed this moment yet. Send the table from the Research room page.</p> : null}
-                  {said.map((m) => <div className="msg" key={m.id}><span className="who">{ROLE_NAMES[roleOf(m)]}</span><div className="text">{prose(m.text).slice(0, 700) || "(structured block only)"}</div></div>)}
+            </svg>
+            {hoverPoint ? (() => {
+              const d = deltaOf(hoverFormat, hover.second);
+              const px = x(hover.second), py = y(hoverPoint.engagement);
+              const side = px < 110 ? "is-left" : px > W - 110 ? "is-right" : "";
+              return (
+                <div className={`al-tip ${side} ${py < 110 ? "is-below" : ""}`} style={{ left: px, top: py }} role="status">
+                  <span className="al-tip-name"><i className="al-dot" style={{ background: color(hoverFormat.formatId) }} />{hoverFormat.name}</span>
+                  <span className="al-tip-row"><span>Second {hover.second} · Shot {Math.min(3, Math.floor(hover.second / 2) + 1)}</span><b>{fmt1(hoverPoint.engagement)}</b></span>
+                  <span className="al-tip-row al-tip-sub"><span>vs previous second</span><span>{hover.second === 0 ? "first second" : signed(d)}</span></span>
+                  {hoverMoment ? <span className="al-tip-flag">Flinch: {hoverMoment.reason}</span> : null}
                 </div>
-              </div>
-            );
-          })()}
-        </div>
-      ) : null}
+              );
+            })() : null}
+          </div>
+          <p className="note">Points are the 6 measured seconds (0–5); the lines only join them. Dashed lines mark the shot changes at 2s and 4s. {anyCamera && visible.length === 0 ? "All formats are hidden; switch one on above." : ""}</p>
+        </section>
 
-      <div className="grid2" style={{ marginTop: "1rem" }}>
-        <div className="card">
-          <h2>Format scores</h2>
-          <p className="note">Average engagement across the 6 seconds × share who watched to the end.</p>
-          <table className="t" style={{ marginTop: "0.4rem" }}>
-            <thead><tr><th>Format</th><th>Score</th><th>Testers</th><th>Finished</th><th>Flinch moments</th></tr></thead>
-            <tbody>
-              {formats.map((f) => (
-                <tr key={f.formatId}>
-                  <td><i style={{ display: "inline-block", width: 10, height: 10, borderRadius: 5, background: color(f.formatId), marginRight: 6 }} /><b>{f.name}</b></td>
-                  <td>{f.testers ? f.score.toFixed(1) : "–"}</td>
-                  <td>{f.testers}{f.viewers > f.testers ? <span className="note"> (+{f.viewers - f.testers} no camera)</span> : null}</td>
-                  <td>{f.viewers ? `${f.finished} of ${f.viewers} (${Math.round(f.finishedShare * 100)}%)` : "–"}</td>
-                  <td>{f.moments.length ? f.moments.map((m) => <button key={m.second} className="btn ghost small" style={{ marginRight: 4 }} onClick={() => setPicked({ formatId: f.formatId, second: m.second })}>{m.second}s</button>) : <span className="note">none</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <aside className="al-side">{inspector || recommendation}</aside>
+      </div>
+
+      <div className={`al-lower ${inspector ? "has-rec" : ""}`}>
+        <section className="al-panel" aria-label="Creative rankings">
+          <h2 className="al-h2">Creative rankings</h2>
+          <p className="note">Score = average engagement across the 6 seconds × share who watched to the end. Observed in this test only; it does not prove which format will perform.</p>
+          {formats.length === 0 ? <p className="note">No formats yet.</p> : null}
+          <ol className="al-rank">
+            {ranked.map((f, i) => (
+              <li key={f.formatId}>
+                <div className="al-rank-top">
+                  <span className="al-rank-name"><span className="al-rank-n">{f.testers ? i + 1 : "–"}</span><i className="al-dot" style={{ background: color(f.formatId) }} />{f.name}
+                    {leader && leader.formatId === f.formatId ? <span className="al-badge">Highest observed score</span> : null}
+                    {isApproved(f) ? <span className="al-badge is-approved">Human-approved recommendation</span> : null}
+                  </span>
+                  <span className="al-rank-score">{f.testers ? fmt1(f.score) : "–"}</span>
+                </div>
+                <div className="al-bar" role="img" aria-label={f.testers ? `Score ${fmt1(f.score)} of 100` : "No score yet"}><span style={{ width: `${f.testers ? Math.max(0, Math.min(100, f.score)) : 0}%`, background: color(f.formatId) }} /></div>
+                <div className="al-rank-meta">
+                  <span>Avg engagement <b>{f.testers ? fmt1(f.avgEngagement) : "–"}</b></span>
+                  <span>Finished <b>{f.viewers ? `${f.finished} of ${f.viewers} (${Math.round(f.finishedShare * 100)}%)` : "–"}</b></span>
+                  <span>Testers <b>{f.testers}</b>{f.viewers > f.testers ? ` (+${f.viewers - f.testers} no camera)` : ""}</span>
+                  <span>Flinch moments {f.moments.length ? f.moments.map((m) => <button key={m.second} className="al-chip" onClick={() => setPicked({ formatId: f.formatId, second: m.second })}>{m.second}s</button>) : <b>none</b>}</span>
+                </div>
+              </li>
+            ))}
+          </ol>
           {data.testers.completed > 0 && data.testers.completed < 10 ? <p className="warnmsg">Small sample: {data.testers.completed} testers. Treat the ranking as a signal, not a result.</p> : null}
-        </div>
-
-        <div className={`card ${rec?.status === "approved" ? "reco" : ""}`}>
-          <h2>Recommendation</h2>
-          {!rec ? <p className="note" style={{ marginTop: "0.4rem" }}>None yet. The Scorer recommends a format in the research room, and a person approves it there.</p> : (
-            <>
-              <p style={{ margin: "0.4rem 0" }}>
-                <span className={`tag ${rec.status === "approved" ? "ok" : "hot"}`}>{rec.status === "approved" ? "Approved" : "Rejected"} by {rec.approver}</span>{" "}
-                <span className="note">{new Date(rec.approvedAt).toLocaleString()}</span>
-              </p>
-              {rec.source === "transferred_by_hand" ? <p className="tag byhand" style={{ margin: "0.3rem 0" }}>Transferred by hand from the Oasis room</p> : <p className="note">Read from the Oasis room through the API.</p>}
-              {rec.reportEmailedTo ? <p className="note">Report emailed to {rec.reportEmailedTo} (Base44 email).</p> : rec.reportEmailError ? <p className="note">The report email was not sent: {rec.reportEmailError}</p> : null}
-              <h1 style={{ margin: "0.5rem 0" }}>Run {rec.formatName}.</h1>
-              {(rec.proposedChanges || []).length ? <><h3>Changes to make</h3><ul>{rec.proposedChanges.map((c, i) => <li key={i}>{c}</li>)}</ul></> : null}
-              {rec.uncertain ? <p className="note"><b>Still uncertain:</b> {rec.uncertain}</p> : null}
-              <details style={{ marginTop: "0.5rem" }}><summary className="note" style={{ cursor: "pointer" }}>The Scorer's full message</summary><p style={{ whiteSpace: "pre-wrap", fontSize: "0.9rem" }}>{prose(rec.text)}</p></details>
-            </>
-          )}
-        </div>
+        </section>
+        {inspector ? recommendation : null}
       </div>
 
-      <div className="card">
-        <h2>Evidence</h2>
+      <section className="al-panel" aria-label="Evidence">
+        <h2 className="al-h2">Evidence</h2>
         <p className="note">Research sources the teammates cited in the room. The links are theirs; read a source before quoting it.</p>
-        {links.length === 0 ? <p className="note" style={{ marginTop: "0.4rem" }}>{roomNote ? `The room can't be read right now: ${roomNote}` : "No sources cited yet."}</p> : <ul>{links.map((u) => <li key={u}><a href={u} target="_blank" rel="noreferrer" className="mono">{u}</a></li>)}</ul>}
-      </div>
-    </>
+        {links.length === 0 ? <p className="note" style={{ marginTop: "0.4rem" }}>{roomNote ? `The room can't be read right now: ${roomNote}` : "No sources cited yet."}</p> : <ul className="al-links">{links.map((u) => <li key={u}><a href={u} target="_blank" rel="noreferrer" className="mono">{u}</a></li>)}</ul>}
+      </section>
+    </div>
   );
 }
