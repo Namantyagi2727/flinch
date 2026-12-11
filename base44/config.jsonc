@@ -1,6 +1,6 @@
 {
   "name": "Flinch",
-  "description": "Test competing ad openings on real viewers, with an Oasis room of teammates that follow up, propose a third cut and check it against the brand.",
+  "description": "Flinch makes the ad formats, watches real people watch them, and tells you which one to run and why.",
   // Viewers open the app from a QR code without logging in.
   "visibility": "public",
   "entitiesDir": "./entities",

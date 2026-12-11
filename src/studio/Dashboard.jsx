@@ -67,7 +67,7 @@ export default function Dashboard({ brief }) {
       {error ? <div className="error" role="alert">Results are not refreshing: {error}</div> : null}
       <div className="card">
         <div className="spread">
-          <h2>Engagement per second</h2>
+          <h2>Neuro-Engagement Score, per second</h2>
           <span className="row">
             <span className="tag ok" title={realtime ? "Updates pushed by Base44 realtime" : "No realtime event yet; checking every 5 seconds"}><span className="livedot" />{realtime ? "Live · Base44 realtime" : "Live · checking every 5 s"}</span>
             <span className="tag muted">{data.testers.completed} tester{data.testers.completed === 1 ? "" : "s"} completed</span>
@@ -75,7 +75,7 @@ export default function Dashboard({ brief }) {
             <span className="tag warn">Experimental</span>
           </span>
         </div>
-        <p className="note" style={{ margin: "0.3rem 0" }}>Neuro-Engagement Score: an engagement score from camera signals (looking at the screen, facial movement, steady head), 0 to 100, averaged across testers. A simple starting formula, not a validated measure. Ringed points are flinch moments; click one.</p>
+        <p className="note" style={{ margin: "0.3rem 0" }}>An engagement score from camera signals (looking at the screen, facial movement, steady head), 0 to 100, averaged across testers. It reads the camera, not the brain. A simple starting formula, not a validated measure. Ringed points are flinch moments; click one.</p>
         {formats.length === 0 ? <div className="warnmsg">No formats yet. Generate them on the Brief page.</div> : null}
         {formats.length > 0 && !anyCamera ? <div className="warnmsg">No camera signals yet. {data.testers.started ? "Testers so far watched without a camera, so only watch time is counted." : "Open the test and share the tester link."}</div> : null}
         <div className="legend">{formats.map((f) => <span key={f.formatId}><i style={{ background: color(f.formatId) }} />{f.name} <span className="note">({f.testers} testers)</span></span>)}</div>

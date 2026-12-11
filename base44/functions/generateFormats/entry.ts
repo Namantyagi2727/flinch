@@ -122,6 +122,29 @@ Only claim what the benefit and brand rules allow. Return all four keys, 3 shots
           if (!Number.isInteger(s.asset) || s.asset < -1 || s.asset >= assets.length) problems.push(`${lib.key}: asset index ${s.asset} does not exist`);
         }
       }
+      // Second check, by the model: every line against every brand rule, quoting the rule it blocks on.
+      if (problems.length === 0 && rules.length) {
+        const lines: { key: string; line: string }[] = [];
+        for (const lib of LIBRARY) for (const s of data.formats.find((x: Rec) => x.key === lib.key).shots) lines.push({ key: lib.key, line: String(s.line) });
+        const checkOut = await base44.asServiceRole.integrations.Core.InvokeLLM({
+          prompt: `You are a brand compliance checker. Check each on-screen ad line against every brand rule.
+Brand rules:
+${rules.map((r, i) => `${i + 1}. ${r}`).join("\n")}
+Product benefit the brand itself states (lines may say this): ${brief.benefit}
+Lines:
+${lines.map((l, i) => `${i}: ${l.line}`).join("\n")}
+For each line answer "pass" or "block". Block only a clear violation of a specific rule, and copy that rule's text exactly into "rule". A line that makes no product claim (a question, a scene, a situation) does not break a rule about which claims are allowed. Rules about the call to action or the assets do not apply to these lines. Return one result per line, same order.`,
+          response_json_schema: { type: "object", properties: { results: { type: "array", items: { type: "object", properties: { index: { type: "integer" }, verdict: { type: "string", enum: ["pass", "block"] }, rule: { type: "string" } }, required: ["index", "verdict"] } } }, required: ["results"] },
+        });
+        const check: Rec = typeof checkOut === "string" ? JSON.parse(checkOut) : checkOut;
+        for (const r of check.results ?? []) {
+          const l = lines[r.index];
+          if (!l || r.verdict !== "block") continue;
+          const why = `blocked by the brand rule: ${String(r.rule || "rule not quoted").slice(0, 160)}`;
+          problems.push(`${l.key}: line "${l.line}" ${why}`);
+          (rejected[l.key] ??= []).push(`"${l.line}" (${why})`);
+        }
+      }
       if (problems.length === 0) {
         result = data;
         break;
