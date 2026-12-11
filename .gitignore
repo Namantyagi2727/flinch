@@ -1,0 +1,15 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# local agent + status files (never committed)
+.claude/
+CLAUDE.md
+STATUS.md
+
+# deps / builds / OS
+node_modules/
+dist/
+.DS_Store
+*.log
