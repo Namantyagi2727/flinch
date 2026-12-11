@@ -1,6 +1,12 @@
 {
   "name": "EditProposal",
   "type": "object",
+  "rls": {
+    "create": { "$or": [{ "user_condition": { "role": "admin" } }, { "user_condition": { "role": "user" } }] },
+    "read": { "$or": [{ "user_condition": { "role": "admin" } }, { "user_condition": { "role": "user" } }] },
+    "update": { "$or": [{ "user_condition": { "role": "admin" } }, { "user_condition": { "role": "user" } }] },
+    "delete": { "$or": [{ "user_condition": { "role": "admin" } }, { "user_condition": { "role": "user" } }] }
+  },
   "properties": {
     "studyId": { "type": "string" },
     "basedOnFindingIds": { "type": "array", "items": { "type": "string" } },
@@ -11,7 +17,8 @@
     "guardVerdict": { "type": "string", "enum": ["pass", "flag"], "description": "Unset (null) until Brand Guard replies" },
     "guardNotes": { "type": "string" },
     "status": { "type": "string", "enum": ["proposed", "approved", "rejected"], "default": "proposed" },
-    "resultCutId": { "type": "string" }
+    "resultCutId": { "type": "string" },
+    "oasisMessageId": { "type": "string", "description": "Editor's room message this proposal was read from" }
   },
   "required": ["studyId", "shotIds"]
 }
