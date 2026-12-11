@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { base44, db, errorText } from "../api.js";
 import { StudioGate, userName } from "./auth.jsx";
+import { OASIS_ROOM } from "../oasisRoom.js";
 
 export default function StudioHome() {
   return <StudioGate>{(user) => <Home user={user} />}</StudioGate>;
@@ -25,7 +26,7 @@ function Home({ user }) {
     setBusy(true);
     setError("");
     try {
-      const b = await db.Brief.create({ product: product.trim(), status: "draft", brandRules: [], assets: [] });
+      const b = await db.Brief.create({ product: product.trim(), status: "draft", brandRules: [], assets: [], ...OASIS_ROOM });
       nav(`/studio/${b.id}/brief`);
     } catch (err) {
       setError(errorText(err));

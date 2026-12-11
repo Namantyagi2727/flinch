@@ -8,7 +8,16 @@ import { lastJsonBlock, messageText, OasisError } from "../../shared/oasis.ts";
 import { roomContext } from "../../shared/room.ts";
 import { loadEngagement, urlsIn } from "../../shared/study.ts";
 
-const strings = (x: unknown): string[] => (Array.isArray(x) ? x.map((v) => String(v).trim()).filter(Boolean) : []);
+// A change may arrive as text or as an object ({format, lines, cta, reason}); show either as one readable line.
+const asLine = (v: unknown): string => {
+  if (v && typeof v === "object") {
+    const o = v as Rec;
+    const parts = [o.format && `${o.format}:`, Array.isArray(o.lines) && o.lines.length ? `lines "${o.lines.join('" / "')}"` : "", o.cta && `call to action "${o.cta}"`, o.reason && `(${o.reason})`].filter(Boolean);
+    return parts.length ? parts.join(" ") : JSON.stringify(v);
+  }
+  return String(v ?? "").trim();
+};
+const strings = (x: unknown): string[] => (Array.isArray(x) ? x.map(asLine).filter(Boolean) : []);
 
 Deno.serve(async (req: Request) => {
   try {
