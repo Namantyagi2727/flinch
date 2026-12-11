@@ -1,16 +1,16 @@
 # Flinch — shared contract
 
 Owner: **Naman**. Announce any change on the OpenCrawl board (#naman-madison) before editing this file.
-Draft v0, 2026-12-11. Field names are camelCase. All ids are Base44 entity ids (strings).
+Draft v1, 2026-12-11 (v1 adds Study.oasisAgents/originalCutId/thirdCutId, ViewerSession.followupSentAt/followupMessageId). Field names are camelCase. All ids are Base44 entity ids (strings).
 
 ## Base44 entities
 | Entity | Fields |
 |---|---|
-| Study | `title`, `brand`, `question`, `mainMeasure` (e.g. "explains hands-free benefit unaided"), `secondaryMeasure` ("completion"), `recallRule` (text, written before any answers), `lockedElements` (string[]), `phase` (`setup`\|`round1`\|`review`\|`retest`\|`decided`), `creativeRoomId`, `followupRoomId` (Oasis room ids) |
+| Study | `title`, `brand`, `question`, `mainMeasure` (e.g. "explains hands-free benefit unaided"), `secondaryMeasure` ("completion"), `recallRule` (text, written before any answers), `lockedElements` (string[]), `phase` (`setup`\|`round1`\|`review`\|`retest`\|`decided`), `creativeRoomId`, `followupRoomId` (Oasis room ids), `oasisAgents` (`{audience, editor, guard}` Oasis teammate UUIDs), `originalCutId` (cut the creator would otherwise ship), `thirdCutId` (null until approved) |
 | Shot | `studyId`, `label`, `videoUrl`, `durationSec`, `transcript`, `locked` (bool) |
 | Cut | `studyId`, `name` ("Story open", "Product open", "Third cut"), `version` (int), `shotIds` (string[] in order), `caption`, `videoUrl` (rendered file, if any), `origin` (`creator`\|`client`\|`editor`), `approvedBy`, `approvedAt`, `status` (`draft`\|`flagged`\|`approved`\|`live`) |
 | Prediction | `studyId`, `author` ("creator"\|"client"), `favouredCutId`, `claim`, `sealed` (bool), `createdAt` |
-| ViewerSession | `studyId`, `round` (1\|2), `cutId`, `cutVersion`, `deviceKey` (random id in localStorage, no name), `secondsWatched`, `completed` (bool), `swipedAtSec`, `replays`, `recallAnswer`, `productAnswer`, `followupQuestion`, `followupAnswer`, `recallScore` (null\|0\|1), `mainMeasureScore` (null\|0\|1) |
+| ViewerSession | `studyId`, `round` (1\|2), `cutId`, `cutVersion`, `deviceKey` (random id in localStorage, no name), `secondsWatched`, `completed` (bool), `swipedAtSec`, `replays`, `recallAnswer`, `productAnswer`, `followupQuestion`, `followupAnswer`, `recallScore` (null\|0\|1), `mainMeasureScore` (null\|0\|1), `followupSentAt` (ISO), `followupMessageId` |
 | Finding | `studyId`, `claim`, `sessionIds` (string[]), `quotes` (string[]), `momentSec`, `oasisMessageId` |
 | EditProposal | `studyId`, `basedOnFindingIds`, `shotIds`, `caption`, `keptLocked` (string[]), `reason`, `guardVerdict` (`pass`\|`flag`\|null), `guardNotes`, `status` (`proposed`\|`approved`\|`rejected`), `resultCutId` |
 | Decision | `studyId`, `chosenCutId`, `reason`, `signedBy`, `signedAt` |
