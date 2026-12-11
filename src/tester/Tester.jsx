@@ -26,6 +26,7 @@ function Progress({ step }) {
 export default function Tester() {
   const { briefId } = useParams();
   const [step, setStep] = useState(localStorage.getItem(`flinch.done.${briefId}`) ? "thanks" : "consent");
+  const [again, setAgain] = useState(false); // this phone asked to take the test another time
   const [tier, setTier] = useState("phone");
   const [cam, setCam] = useState({ state: "idle", error: "" }); // idle | starting | ready | off
   const [session, setSession] = useState(null);
@@ -59,7 +60,7 @@ export default function Tester() {
     setBusy(true);
     setError("");
     try {
-      const s = await call("testerStart", { briefId, testerId: testerId(), tier, camera: cam.state === "ready" });
+      const s = await call("testerStart", { briefId, testerId: testerId(), tier, camera: cam.state === "ready", again });
       if (s.completed) {
         localStorage.setItem(`flinch.done.${briefId}`, "1");
         finish();
@@ -79,6 +80,22 @@ export default function Tester() {
     stopCamera(stream.current);
     stream.current = null;
     setStep("thanks");
+  };
+
+  // Taking it again keeps the SAME flinch.testerId on purpose. A fresh id would make one person look
+  // like a new tester, and the headline number on the dashboard would quietly climb on re-tests.
+  // Same person, another pass, counted as a pass.
+  const testAgain = () => {
+    localStorage.removeItem(`flinch.done.${briefId}`);
+    sampler.current?.stop();
+    stopCamera(stream.current);
+    stream.current = null;
+    sampler.current = null;
+    setSession(null);
+    setError("");
+    setCam({ state: "idle", error: "" });
+    setAgain(true);
+    setStep("consent");
   };
 
   const camStep = step === "camera";
@@ -154,7 +171,8 @@ export default function Tester() {
               <div className="tx-check" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></div>
               <h1>Thank you. That's everything.</h1>
               <p className="tx-lede">Your results were sent. Your camera is off again. Only numbers were sent: no video, no image, no name.</p>
-              <p className="tx-note">This phone has been counted once for this test.</p>
+              <p className="tx-note">Your pass has been counted. You can watch the ads again if you like: the order is reshuffled, and it counts as another pass by the same phone, not as a new person.</p>
+              <button type="button" className="tx-btn tx-secondary" onClick={testAgain}>Take the test again</button>
             </>
           )}
         </div>

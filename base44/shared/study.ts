@@ -22,9 +22,22 @@ export async function loadEngagement(db: any, briefId: string) {
     cta: f.cta ?? "",
   }));
   rows.sort((a, b) => b.score - a.score);
+  // A phone may now take the test more than once, so a completed SESSION is a pass, not a person.
+  // Those are different numbers and the difference matters: "9 testers" when three people tested
+  // three times each is a claim we could not defend. people counts distinct testerIds, which is the
+  // honest headline; completed stays as the number of passes behind it.
+  const done = sessions.filter((s: Rec) => s.completed);
+  const idsOf = (rows: Rec[]) => new Set(rows.map((s: Rec) => String(s.testerId ?? "")).filter(Boolean));
   return {
     formats: rows,
-    testers: { started: sessions.length, completed: sessions.filter((s: Rec) => s.completed).length, withCamera: sessions.filter((s: Rec) => s.camera).length },
+    testers: {
+      started: sessions.length,
+      completed: done.length,
+      withCamera: sessions.filter((s: Rec) => s.camera).length,
+      people: idsOf(done).size,
+      peopleWithCamera: idsOf(done.filter((s: Rec) => s.camera)).size,
+      repeatPasses: Math.max(0, done.length - idsOf(done).size),
+    },
   };
 }
 

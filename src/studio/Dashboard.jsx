@@ -285,12 +285,24 @@ export default function Dashboard({ brief }) {
       </header>
 
       <dl className="al-strip">
-        <div><dt>Testers completed</dt><dd>{data.testers.completed}</dd></div>
-        <div><dt>With camera signals</dt><dd>{data.testers.withCamera}</dd></div>
+        {/* People, not passes. A phone can take the test again, so the headline counts distinct testers
+            and the repeat passes are named underneath rather than folded into the number. */}
+        <div><dt>People tested</dt><dd>{data.testers.people ?? data.testers.completed}{data.testers.repeatPasses > 0 ? <span className="al-strip-sub"> · {data.testers.completed} passes</span> : null}</dd></div>
+        <div><dt>With camera signals</dt><dd>{data.testers.peopleWithCamera ?? data.testers.withCamera}</dd></div>
         <div><dt>Highest observed score</dt><dd className="al-strip-text">{leader ? <><i className="al-dot" style={{ background: color(leader.formatId) }} />{leader.name} <span className="al-strip-sub">{fmt1(leader.score)}</span></> : <span className="al-muted">No camera data yet</span>}</dd></div>
         <div><dt>Flinch moments</dt><dd>{momentCount}</dd></div>
       </dl>
-      {data.testers.completed > 0 && data.testers.completed < 10 ? <p className="warnmsg">Small sample: {data.testers.completed} tester{data.testers.completed === 1 ? "" : "s"}. Treat the ranking as a signal, not a result.</p> : null}
+      {(() => {
+        // The warning is about how many PEOPLE were watched, which is what limits the claim. Repeat
+        // passes add data but not independence, so they are said out loud rather than counted as testers.
+        const people = data.testers.people ?? data.testers.completed;
+        if (people === 0) return null;
+        const repeats = data.testers.repeatPasses || 0;
+        const tail = repeats > 0 ? ` ${data.testers.completed} passes in all: a repeat pass by the same phone is more data, not another opinion.` : "";
+        return people < 10
+          ? <p className="warnmsg">Small sample: {people} {people === 1 ? "person" : "people"}. Treat the ranking as a signal, not a result.{tail}</p>
+          : repeats > 0 ? <p className="warnmsg">{people} people,{tail}</p> : null;
+      })()}
 
       <div className="al-main">
         <section className="al-panel al-chartpanel" aria-label="Audience Attention Score per second">
