@@ -104,8 +104,11 @@ export default function Room({ brief, formats, reload }) {
   const recMsg = [...(messages || [])].reverse().find(isRecMsg);
   const briefRec = brief?.recommendation && brief.recommendation.status ? brief.recommendation : null;
   const decision = briefRec ? { approve: briefRec.status === "approved", who: briefRec.approver, at: briefRec.approvedAt } : decided && recMsg && decided.id === recMsg.id ? { approve: decided.approve, who: "", at: decided.at } : brief?.status === "approved" ? { approve: true, who: "", at: "" } : null;
-  const stageStatus = (r) => (spoken.has(r) ? "Answered" : working.has(r) ? "Acknowledged, working" : "Waiting");
-  const stageCls = (r) => (spoken.has(r) ? "done" : working.has(r) ? "work" : "wait");
+  // A teammate whose latest message says it could not finish is shown as failed, not as working.
+  const gaveUp = (m) => /couldn'?t finish|lost track|send it again/i.test(m.text || "");
+  const failed = new Set(ROLES.filter((r) => { const last = [...(messages || [])].reverse().find((m) => roleOf(m) === r); return last && !spoken.has(r) && gaveUp(last); }));
+  const stageStatus = (r) => (spoken.has(r) ? "Answered" : failed.has(r) ? "Could not finish (Oasis error)" : working.has(r) ? "Acknowledged, working" : "Waiting");
+  const stageCls = (r) => (spoken.has(r) ? "done" : failed.has(r) ? "rej" : working.has(r) ? "work" : "wait");
   const humanName = (m) => (m.from && !/^(human|user|api)$/i.test(m.from) ? m.from : "Flinch app / team");
   const recJson = recMsg?.json || {};
   const recChanges = Array.isArray(recJson.changes) ? recJson.changes : Array.isArray(recJson.proposed_changes) ? recJson.proposed_changes : [];
