@@ -27,6 +27,13 @@
 .al-lower.has-rec { grid-template-columns: minmax(0, 68fr) minmax(0, 32fr); align-items: start; }
 
 /* Chart */
+.al-chart-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.al-legend-item { display: inline-flex; align-items: center; gap: 8px; }
+.al-only { background: none; border: 1px solid var(--border, #D9D6CE); border-radius: 3px; padding: 2px 8px; min-height: 24px; font: inherit; font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; color: var(--muted, #77736C); cursor: pointer; }
+.al-only:hover { border-color: var(--ink, #171714); color: var(--ink, #171714); }
+.al-shotband { fill: var(--surface-subtle, #EFEDE6); opacity: 0.55; pointer-events: none; }
+.al-linkhint { color: var(--muted, #77736C); }
+.al-rec.is-approved .al-linkhint { color: rgba(244, 241, 234, 0.6); }
 .al-chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .al-chart-note { margin: 6px 0 12px; max-width: 72ch; }
 .al-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 12px 0 4px; }
@@ -47,12 +54,8 @@
 .al-point:focus-visible circle:first-child { stroke: var(--ink, #171714); stroke-width: 2; }
 .al-glyph { font-size: 10px; font-weight: 800; pointer-events: none; }
 
-.al-tip { position: absolute; z-index: 2; pointer-events: none; transform: translate(-50%, calc(-100% - 16px)); background: var(--cinema, #111110); color: #fff; border-radius: var(--radius-sm, 6px); padding: 8px 10px; font-size: 12px; line-height: 1.35; display: grid; gap: 2px; min-width: 170px; max-width: 230px; }
-.al-tip.is-left { transform: translate(-12px, calc(-100% - 16px)); }
-.al-tip.is-right { transform: translate(calc(-100% + 12px), calc(-100% - 16px)); }
-.al-tip.is-below { transform: translate(-50%, 16px); }
-.al-tip.is-below.is-left { transform: translate(-12px, 16px); }
-.al-tip.is-below.is-right { transform: translate(calc(-100% + 12px), 16px); }
+.al-tip { position: absolute; z-index: 2; pointer-events: none; box-sizing: border-box; transform: translate(0, calc(-100% - 16px)); background: var(--cinema, #111110); color: #fff; border-radius: var(--radius-sm, 6px); padding: 8px 10px; font-size: 12px; line-height: 1.35; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.al-tip.is-below { transform: translate(0, 16px); }
 .al-tip-name { font-weight: 600; display: flex; align-items: center; }
 .al-tip-row { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
 .al-tip-row b { font-size: 14px; }
@@ -60,7 +63,6 @@
 .al-tip-flag { margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, 0.25); color: rgba(255, 255, 255, 0.85); }
 
 /* Inspector */
-.al-inspector { border-top: 3px solid var(--ink, #171714); }
 .al-insp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .al-insp-title { margin: 4px 0 0; font-family: var(--font-display, "Instrument Serif", Georgia, serif); font-weight: 400; font-size: 1.75rem; line-height: 1.15; overflow-wrap: anywhere; }
 .al-insp-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: var(--space-4, 16px) 0 var(--space-3, 12px); border-top: 1px solid var(--border, #D9D6CE); border-bottom: 1px solid var(--border, #D9D6CE); }
@@ -98,8 +100,19 @@
 .al-links a:hover { color: var(--accent-hover, #C93414); }
 
 /* Recommendation */
-.al-rec { border-top: 3px solid var(--border, #D9D6CE); }
-.al-rec.is-approved { border-top-color: var(--success, #2C7850); }
+/* Approved: editorial black, ivory type, one vermilion accent. Rejected: muted, no instruction. */
+.al-rec.is-approved { background: var(--cinema, #111110); border-color: var(--cinema, #111110); color: #F4F1EA; }
+.al-rec.is-approved .al-eyebrow { color: var(--accent, #E8421C); }
+.al-rec.is-approved .al-rec-title { font-size: clamp(2rem, 3.4vw, 2.75rem); }
+.al-rec.is-approved .note, .al-rec.is-approved .al-k, .al-rec.is-approved .al-sub { color: rgba(244, 241, 234, 0.68); }
+.al-rec.is-approved .note b { color: #F4F1EA; }
+.al-rec.is-approved .al-sub, .al-rec.is-approved .al-rec-data { border-color: rgba(244, 241, 234, 0.2); }
+.al-rec.is-approved .tag { color: #F4F1EA; background: transparent; }
+.al-rec.is-approved .al-links a { color: #F4F1EA; }
+.al-rec.is-approved .al-links a:hover { color: var(--accent, #E8421C); }
+.al-rec.is-rejected { background: var(--surface-subtle, #EFEDE6); color: var(--muted, #77736C); }
+.al-rec.is-rejected .al-rec-title { font-size: 1.375rem; line-height: 1.25; color: var(--muted, #77736C); }
+.al-rec-data { margin: var(--space-3, 12px) 0; padding: var(--space-3, 12px) 0; border-top: 1px solid var(--border, #D9D6CE); border-bottom: 1px solid var(--border, #D9D6CE); display: grid; gap: 2px; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
 .al-rec-title { margin: 4px 0 8px; font-family: var(--font-display, "Instrument Serif", Georgia, serif); font-weight: 400; font-size: clamp(1.75rem, 3vw, 2.25rem); line-height: 1.1; overflow-wrap: anywhere; }
 .al-rec-meta { margin: 0 0 6px; }
 .al-empty-title { margin: 4px 0 6px; font-family: var(--font-display, "Instrument Serif", Georgia, serif); font-size: 1.5rem; }
@@ -127,6 +140,10 @@
 
 .al button:focus-visible, .al a:focus-visible, .al summary:focus-visible { outline: 2px solid var(--accent, #E8421C); outline-offset: 2px; }
 
+@media (pointer: coarse) {
+  .al-toggle, .al-only, .al-secnav button, .al-chip, .al-compare button { min-height: 44px; }
+  .al-only, .al-chip { min-width: 44px; }
+}
 @media (max-width: 900px) {
   .al-main, .al-lower.has-rec { grid-template-columns: minmax(0, 1fr); }
 }

@@ -12,7 +12,8 @@ export default function About() {
   return (
     <div className="rr-about">
       <div className="rr-panel">
-        <h2 className="rr-title">The science behind the Neuro-Engagement Score</h2>
+        <h2 className="rr-title">The science behind the Audience Attention Score</h2>
+        <p className="rr-sub">Called the Neuro-Engagement Score in the study spec. Experimental: a simple starting formula from camera signals, not a validated measure.</p>
         <p style={{ margin: "0.5rem 0" }}>Flinch measures two things that peer-reviewed research has linked to how well video ads work: where attention goes, and how the face responds.</p>
         <table className="t rr-table">
           <thead><tr><th>Finding</th><th>Study</th></tr></thead>

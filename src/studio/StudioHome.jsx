@@ -4,6 +4,13 @@ import { base44, db, errorText } from "../api.js";
 import { StudioGate, userName } from "./auth.jsx";
 import { OASIS_ROOM } from "../oasisRoom.js";
 
+function thumbOf(b) {
+  const a = (b.assets || []).find((x) => x && x.url && (x.kind === "image" || x.kind === "video"));
+  if (a?.kind === "video") return <video className="thumb" src={a.url} muted playsInline preload="metadata" aria-hidden="true" />;
+  const src = a?.url || b.logoUrl;
+  return src ? <img className="thumb" src={src} alt="" loading="lazy" /> : null;
+}
+
 export default function StudioHome() {
   return <StudioGate>{(user) => <Home user={user} />}</StudioGate>;
 }
@@ -62,7 +69,7 @@ function Home({ user }) {
           {briefs.map((b) => (
             <li key={b.id}>
               <Link to={`/studio/${b.id}/brief`}>
-                <span><div className="name">{b.product}</div>{b.benefit ? <div className="benefit">{b.benefit}</div> : null}</span>
+                <span className="row">{thumbOf(b)}<div><div className="name">{b.product}</div>{b.benefit ? <div className="benefit">{b.benefit}</div> : null}</div></span>
                 <span className={`tag ${b.status === "testing" ? "ok" : "muted"}`}>{b.status === "testing" ? "Open to testers" : b.status || "draft"}</span>
               </Link>
             </li>

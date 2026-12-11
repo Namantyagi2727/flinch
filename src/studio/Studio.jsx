@@ -7,6 +7,15 @@ import Room from "./Room.jsx";
 import Dashboard from "./Dashboard.jsx";
 import About from "./About.jsx";
 
+const ico = (d) => <svg className="navico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
+const ICONS = {
+  "Campaigns": ico(<><rect x="3.5" y="4" width="17" height="16" rx="2" /><path d="M3.5 9h17M9 9v11" /></>),
+  "Creative Brief": ico(<><path d="M6 3.5h8l4 4V20.5H6z" /><path d="M14 3.5v4h4M9 12h6M9 16h6" /></>),
+  "Ad Formats": ico(<><rect x="4" y="4" width="7" height="7" rx="1" /><rect x="13" y="4" width="7" height="7" rx="1" /><rect x="4" y="13" width="7" height="7" rx="1" /><rect x="13" y="13" width="7" height="7" rx="1" /></>),
+  "Audience Lab": ico(<><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>),
+  "Research Room": ico(<><path d="M4 5.5h16v10H10l-4 3.5v-3.5H4z" /></>),
+  "About the score": ico(<><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5M12 8v.01" /></>),
+};
 const TABS = [["brief", "Brief & formats"], ["dashboard", "Dashboard"], ["room", "Research room"], ["about", "About the score"]];
 
 export default function Studio() {
@@ -51,7 +60,7 @@ function Inner({ user }) {
     return tab === to.split("/").pop();
   };
   const links = (cls) => NAV.map(([label, to, end, anchor]) => (
-    <NavLink key={label} to={to} end={end} onClick={goFormats(anchor)} className={isOn(label, to) ? "on" : ""}>{label}</NavLink>
+    <NavLink key={label} to={to} end={end} onClick={goFormats(anchor)} className={isOn(label, to) ? "on" : ""}>{ICONS[label]}<span>{label}</span></NavLink>
   ));
 
   return (

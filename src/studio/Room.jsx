@@ -3,11 +3,33 @@ import { call } from "../api.js";
 import "./research.css";
 import { clock, prose, roleOf, ROLE_NAMES, ROLE_ORDER } from "./roomUtil.js";
 
+const links = (m) => (m.links || []).map((u) => { try { const url = new URL(u); const seg = url.pathname.split("/").filter(Boolean)[0] || ""; return { u, host: url.hostname.replace(/^www\./, ""), hint: seg ? `/${seg.length > 22 ? `${seg.slice(0, 22)}…` : seg}` : "" }; } catch { return null; } }).filter(Boolean);
+// Defined at module level so open/expanded state survives the feed refresh.
+const Sources = ({ m }) => (links(m).length ? <ul className="rr-sources">{links(m).map(({ u, host, hint }) => <li key={u}><a href={u} title={u} target="_blank" rel="noreferrer">{host}<span className="rr-linkhint">{hint}</span></a></li>)}</ul> : null);
+const Raw = ({ m }) => (
+  <details className="rr-raw">
+    <summary>{m.json ? `Structured block: ${String(m.json.type || "data")}` : "Full message"}</summary>
+    <pre className="mono">{m.json ? JSON.stringify(m.json, null, 2) : m.text}</pre>
+  </details>
+);
+// Long findings are clamped to about six lines until opened.
+const Prose = ({ text }) => {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 420 || text.split("\n").length > 6;
+  return (
+    <>
+      <p className={`rr-prose ${long && !open ? "is-clamped" : ""}`}>{text}</p>
+      {long ? <button type="button" className="rr-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Show less" : "Show more"}</button> : null}
+    </>
+  );
+};
+
 // Research room: a live window onto the Oasis room. Six AI teammates hand work to each other; a person approves.
 
 export default function Room({ brief, formats, reload }) {
   const [messages, setMessages] = useState(null);
   const [feedError, setFeedError] = useState("");
+  const [connected, setConnected] = useState(false); // true only after a roomFeed call has succeeded
   const [actionError, setActionError] = useState("");
   const [ok, setOk] = useState("");
   const [busy, setBusy] = useState("");
@@ -26,6 +48,7 @@ export default function Room({ brief, formats, reload }) {
         const r = await call("roomFeed", { briefId: brief.id });
         if (stop) return;
         setMessages(r.messages || []);
+        setConnected(true);
         setFeedError("");
       } catch (e) {
         if (stop) return;
@@ -84,14 +107,6 @@ export default function Room({ brief, formats, reload }) {
   const stageStatus = (r) => (spoken.has(r) ? "Answered" : working.has(r) ? "Acknowledged, working" : "Waiting");
   const stageCls = (r) => (spoken.has(r) ? "done" : working.has(r) ? "work" : "wait");
   const humanName = (m) => (m.from && !/^(human|user|api)$/i.test(m.from) ? m.from : "Flinch app / team");
-  const links = (m) => (m.links || []).map((u) => { try { return { u, host: new URL(u).hostname }; } catch { return null; } }).filter(Boolean);
-  const Sources = ({ m }) => (links(m).length ? <ul className="rr-sources">{links(m).map(({ u, host }) => <li key={u}><a href={u} target="_blank" rel="noreferrer">{host}</a></li>)}</ul> : null);
-  const Raw = ({ m }) => (
-    <details className="rr-raw">
-      <summary>{m.json ? `Structured block: ${String(m.json.type || "data")}` : "Full message"}</summary>
-      <pre className="mono">{m.json ? JSON.stringify(m.json, null, 2) : m.text}</pre>
-    </details>
-  );
   const recJson = recMsg?.json || {};
   const recChanges = Array.isArray(recJson.changes) ? recJson.changes : Array.isArray(recJson.proposed_changes) ? recJson.proposed_changes : [];
   const recWhy = recJson.rationale || recJson.reason || recJson.why || "";
@@ -104,7 +119,7 @@ export default function Room({ brief, formats, reload }) {
           <p className="rr-sub">Six AI teammates in Oasis hand work to each other. A person approves.</p>
         </div>
         <div className="rr-headact">
-          <span className={`rr-conn ${feedError ? "bad" : "good"}`}>{feedError ? "Not connected" : "Live from Oasis"}</span>
+          <span className={`rr-conn ${feedError ? "bad" : connected ? "good" : ""}`} role="status">{feedError ? (connected ? "Connection lost · retrying" : "Not connected") : connected ? "Live from Oasis · refreshing" : "Connecting…"}</span>
           <button className="btn hot" disabled={Boolean(busy)} onClick={() => act("table", () => call("roomPostEngagement", { briefId: brief.id }), "Engagement table sent. The Signal Analyst starts the chain.")}>{busy === "table" ? "Sending…" : "Send engagement table"}</button>
         </div>
       </header>
@@ -164,7 +179,7 @@ export default function Room({ brief, formats, reload }) {
               return (
                 <li key={m.id} className={`rr-entry ${role ? "ai" : "person"}`}>
                   <div className="rr-ehead"><span className="rr-who">{role ? ROLE_NAMES[role] : humanName(m)}</span><span className="rr-kind">{role ? "Teammate" : "Person"}</span><span className="rr-when">{clock(m.createdAt)}</span></div>
-                  <p className="rr-prose">{prose(m.text) || "(structured block only)"}</p>
+                  <Prose text={prose(m.text) || "(structured block only)"} />
                   {role ? <Sources m={m} /> : null}
                   {m.json ? <Raw m={m} /> : null}
                 </li>

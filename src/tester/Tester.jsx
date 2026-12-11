@@ -7,7 +7,7 @@ import { createSampler, loadTracker, startCamera, stopCamera } from "./face.js";
 
 // Tester flow: consent -> tier -> camera check -> feed (4 formats, random order) -> thanks. No questions.
 
-const STEPS = ["consent", "tier", "camera", "feed", "thanks"];
+const STEPS = ["consent", "camera", "watch", "done"];
 
 function testerId() {
   let k = localStorage.getItem("flinch.testerId");
@@ -19,7 +19,7 @@ function testerId() {
 }
 
 function Progress({ step }) {
-  const at = STEPS.indexOf(step);
+  const at = STEPS.indexOf(step === "feed" ? "watch" : step === "thanks" ? "done" : step);
   return <div className="tx-steps" role="img" aria-label={`Step ${at + 1} of ${STEPS.length}`}>{STEPS.map((s, i) => <i key={s} className={i <= at ? "on" : ""} />)}</div>;
 }
 
@@ -125,7 +125,7 @@ export default function Tester() {
       ) : (
         <div className="tx-pane tx-page">
           <Wordmark />
-          {step !== "thanks" && step !== "left" ? <Progress step={step} /> : null}
+          {step !== "left" ? <Progress step={step} /> : null}
           {step === "consent" && (
             <>
               <h1>Your attention matters.</h1>
@@ -136,9 +136,9 @@ export default function Tester() {
                 <li><b>Who you are</b>We don't ask for your name. A random code on this phone stops you being counted twice.</li>
               </ul>
               <div className="tx-spacer" />
-              <button className="tx-btn tx-primary" onClick={() => setStep("tier")}>I agree, continue</button>
+              <button className="tx-btn tx-primary" onClick={() => { setStep("camera"); openCamera(); }}>I agree, continue</button>
               <button className="tx-btn tx-ghost" onClick={() => setStep("left")}>No thanks, leave</button>
-              <p className="tx-note">Nothing has been recorded.</p>
+              <p className="tx-note">Nothing has been recorded. Phone only for now. Smartwatch testing is coming soon.</p>
             </>
           )}
           {step === "left" && (
@@ -149,27 +149,11 @@ export default function Tester() {
               <button className="tx-btn tx-secondary" onClick={() => setStep("consent")}>Go back</button>
             </>
           )}
-          {step === "tier" && (
-            <>
-              <h1>How are you taking part?</h1>
-              <div className="tx-choices">
-                <button className={`tx-choice ${tier === "phone" ? "on" : ""}`} onClick={() => setTier("phone")} aria-pressed={tier === "phone"}>
-                  <b>Phone only</b><span>Camera signals and watch time.</span>
-                </button>
-                <button className="tx-choice" disabled aria-disabled="true">
-                  <b>Phone and smartwatch <em>Coming soon</em></b>
-                  <span>Not available yet.</span>
-                </button>
-              </div>
-              <div className="tx-spacer" />
-              <button className="tx-btn tx-primary" onClick={() => { setStep("camera"); openCamera(); }}>Continue</button>
-            </>
-          )}
           {step === "thanks" && (
             <>
               <div className="tx-check" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></div>
               <h1>Thank you. That's everything.</h1>
-              <p className="tx-lede">Your camera is off again. Only numbers were sent: no video, no image, no name.</p>
+              <p className="tx-lede">Your results were sent. Your camera is off again. Only numbers were sent: no video, no image, no name.</p>
               <p className="tx-note">This phone has been counted once for this test.</p>
             </>
           )}
@@ -253,6 +237,19 @@ function Feed({ session, sampler, onDone }) {
     const face = sampler ? sampler.sample() : { face_present: 0, looking_at_screen: 0, blink: 0, head_motion: 0, expression_change: 0 };
     rows.current.push({ s, ...face, watched: 1 });
   };
+
+  if (sending && done.current && last && !sendError) {
+    return (
+      <div className="tx-pane tx-page tx-sending" role="status" aria-live="polite">
+        <div className="tx-brand">flinch<span>.</span></div>
+        <div className="tx-spacer" />
+        <span className="tx-spin" aria-hidden="true" />
+        <h1>Sending your results…</h1>
+        <p className="tx-lede">Keep this page open for a moment.</p>
+        <div className="tx-spacer" />
+      </div>
+    );
+  }
 
   if (sendError && done.current && last) {
     return (
