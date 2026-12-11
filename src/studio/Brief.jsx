@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { base44, call, db, errorText, testerUrl } from "../api.js";
 import SequencePlayer from "../SequencePlayer.jsx";
+import { OASIS_ROOM } from "../oasisRoom.js";
 
 // Brief: what the company gives Flinch, the four generated formats, and the tester link.
 
@@ -15,8 +16,8 @@ export default function Brief({ brief, formats, reload }) {
     audience: brief.audience || "",
     cta: brief.cta || "",
     brandRules: (brief.brandRules || []).join("\n"),
-    oasisRoomId: brief.oasisRoomId || "",
-    ...Object.fromEntries(ROLES.map(([k]) => [k, brief.oasisAgents?.[k] || ""])),
+    oasisRoomId: brief.oasisRoomId || OASIS_ROOM.oasisRoomId,
+    ...Object.fromEntries(ROLES.map(([k]) => [k, brief.oasisAgents?.[k] || OASIS_ROOM.oasisAgents[k]])),
   });
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
