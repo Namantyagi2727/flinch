@@ -12,8 +12,7 @@ export async function loadEngagement(db: any, briefId: string) {
     where(db.Signal, { briefId }),
     where(db.Session, { briefId }),
   ]);
-  const latest = Math.max(0, ...formats.map((f: Rec) => Number(f.version) || 0));
-  const live = formats.filter((f: Rec) => (Number(f.version) || 0) === latest);
+  const live = latestPerKey(formats);
   const sigs: SignalLike[] = signals.map((s: Rec) => ({ formatId: s.formatId, camera: s.camera === true, finished: s.finished === true, seconds: Array.isArray(s.seconds) ? s.seconds : [] }));
   const rows: (FormatSummary & { name: string; key: string; shots: Rec[]; cta: string })[] = live.map((f: Rec) => ({
     ...summarizeFormat(f.id, sigs),
@@ -30,3 +29,14 @@ export async function loadEngagement(db: any, briefId: string) {
 }
 
 export const urlsIn = (text: string): string[] => [...new Set((String(text ?? "").match(/https?:\/\/[^\s)\]>"'`]+/g) ?? []).map((u) => u.replace(/[.,;:]+$/, "")))];
+
+/** The newest version of each format key: a revision replaces only the format it rewrites. */
+export function latestPerKey(formats: Rec[]): Rec[] {
+  const best = new Map<string, Rec>();
+  for (const f of formats) {
+    const k = String(f.key ?? f.id);
+    const cur = best.get(k);
+    if (!cur || (Number(f.version) || 0) > (Number(cur.version) || 0)) best.set(k, f);
+  }
+  return [...best.values()];
+}
