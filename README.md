@@ -28,6 +28,7 @@ Per tester, per second (0 to 100): 0 if the ad was swiped away or no face is in 
 - It measures attention and facial response from the camera. It does not read the brain.
 - It is a simple starting formula. A small test cannot prove an ad will sell more.
 - The format library is a starting set written by the team, not a trained model.
+- The output is a recommended format plus proposed changes, approved by a person. Flinch does not re-render or regenerate the ad automatically after a test; formats are shot lists played in order, not generated video.
 - No pulse or heart rate is measured today, and none is shown.
 - Anything moved between Oasis and the app by hand is stored and labelled "transferred by hand".
 
@@ -50,9 +51,9 @@ In the tester's browser: MediaPipe Face Landmarker (`src/tester/face.js`), with 
 ## How it maps to the judging
 | Criterion | Where to look |
 |---|---|
-| Design | The tester flow (consent, camera check, four formats) and one dashboard chart: a line per format, flinch moments marked, click a marker for the scene and the teammates' explanation |
+| Design | A phone-first tester flow (consent, camera check, four formats) and the Audience Lab: an interactive chart with a line per format, tooltips, format toggles and clickable flinch markers that open a moment inspector showing the shot on screen and the teammates' findings; format rankings and a CSV export of the aggregated results. The Research Room shows the six teammates and the human approval as one pipeline |
 | Uniqueness | Formats generated from the brief, watched by real people with on-phone face signals, then researched by an AI team: a flinch moment is traced from the number to the scene to a cited source to a proposed change to a human approval |
-| Technical execution | Live on real testers at the venue; on-device MediaPipe; Base44 entities, row-level rules, functions and AI calls; Oasis REST bridge with sender-matched replies; tests in `tests/` |
+| Technical execution | Runs live on real phones (the number of completed testers is shown on the dashboard, never estimated); on-device MediaPipe; Base44 entities, row-level rules, functions and AI calls; Oasis REST bridge with sender-matched replies; tests in `tests/` |
 | Business execution | B2B customer, per-study and monthly pricing above, paid tester panel |
 
 ## Demo
