@@ -68,7 +68,7 @@ Revenue model (decided by Naman; a pricing hypothesis, not yet tested with custo
 | Placeholder | Where it comes from |
 |---|---|
 | `TESTERS` | The real completed-session count on the dashboard |
-| `DEMO LINK` | The recorded demo video |
+| `https://drive.google.com/file/d/1dP7GYP9HYcUyzXLFZTAczqo6dXDb-pme/view?usp=sharing` | The recorded demo video |
 | `REPO OR APP LINK` | https://github.com/Namantyagi2727/flinch or https://flinch-df48fc76.base44.app |
 | `TAGS` | The pages listed under Prizes on the event page |
 

@@ -57,7 +57,7 @@ In the tester's browser: MediaPipe Face Landmarker (`src/tester/face.js`), with 
 | Business execution | B2B customer, per-study and monthly pricing above, paid tester panel |
 
 ## Demo
-Demo video: DEMO_LINK (recorded on the day). Live app: https://flinch-df48fc76.base44.app
+Demo video: https://drive.google.com/file/d/1dP7GYP9HYcUyzXLFZTAczqo6dXDb-pme/view?usp=sharing (recorded on the day). Live app: https://flinch-df48fc76.base44.app · LinkedIn post: https://lnkd.in/p/gKDZhyVm
 
 ## Run it yourself
 ```
