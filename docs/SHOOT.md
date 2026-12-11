@@ -7,6 +7,11 @@ share no footage, there is no third cut to make.
 Shoot five shots. Cut A and Cut B use the same five in a different order. The Editor gets
 the same five and finds an order neither side proposed.
 
+> **Decided: a water bottle, and the feature is that the lid opens with one hand.** The study
+> rules are drafted in `oasis/skills/flinch-study-rules.md`. Two things to get right while
+> filming: keep every real brand logo and label out of frame (the ad is for an invented
+> brand — see Rights in that file), and film `shot_05`.
+
 ## Decide these three things first (30 seconds, Khyati's call)
 1. **The product.** Anything real that is in the room and has a feature you cannot see at a
    glance. The feature is what makes unaided recall testable.
@@ -28,13 +33,13 @@ Pick one and the shot list below works unchanged.
 ## The five shots
 Each 3–6 seconds. Hold still, let the action finish, count two seconds after it ends.
 
-| Shot | What it is | Why it exists |
+| Shot | What it is, with the bottle | Why it exists |
 |---|---|---|
-| `shot_01` | **The problem, wide.** A person struggling with the thing the product fixes. Face visible, no product on screen. | The creator's opening. Makes a viewer care. |
-| `shot_02` | **The feature, close.** Hands only, filling the frame, the feature working in one clean move. | The client's opening. Shows what it does. |
-| `shot_03` | **The relief.** The same person, now unbothered, carrying on with what they were doing. | The payoff both cuts need. |
-| `shot_04` | **Product at rest.** The object alone, still, clean background. | The end card. Also the Brand Guard's reference. |
-| `shot_05` | **Hands plus face in one frame.** The problem and the feature in the same shot: hands full, the feature working anyway. | **The third-cut shot.** This is what lets the Editor keep the story and show the benefit in the same beat. Do not skip it. |
+| `shot_01` | **The problem, wide.** Someone with both hands full — laptop, bag, charger — who cannot get a drink. Face visible, bottle not on screen. | The creator's opening. Makes a viewer care. |
+| `shot_02` | **The feature, close.** Hands filling the frame: one thumb flicks the lid open in a single clean move. | The client's opening. Shows what it does. |
+| `shot_03` | **The relief.** The same person drinking, carrying on with what they were doing. | The payoff both cuts need. |
+| `shot_04` | **Product at rest.** The bottle alone, still, clean background, label turned away. | The end card. Also the Brand Guard's reference. |
+| `shot_05` | **Hands full and the lid opening, in one frame.** Still holding everything, and the bottle opens anyway. | **The third-cut shot.** This is what lets the Editor keep the story and show the benefit in the same beat. Do not skip it. |
 
 ## How to hold the phone
 - **Vertical.** The feed is a short-video app; a landscape clip ruins it.
