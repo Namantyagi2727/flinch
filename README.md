@@ -17,13 +17,13 @@ Built at Madison Avenue: The Media and Advertising Hackathon (localhost:nyc + Pl
 8. **Dashboard.** Engagement per second for every format with flinch moments marked, format scores, the approved recommendation, and the research links behind it.
 
 ## Who it is for
-A company or agency that can now make endless ad variations and cannot tell which ones hold attention. They are the customer. Testers are a paid panel, in two tiers: phone only, and phone plus smartwatch (the watch tier is designed, not built).
+A company or agency that can now make endless ad variations and cannot tell which ones hold attention. They are the customer. Testers are a paid panel, phone only today; a phone-plus-smartwatch tier that adds heart rate is designed, not built, and testers see it as "coming soon".
 
 ## How it makes money
 The customer is the company or agency (B2B); testers are a paid panel. Pricing is a hypothesis we have not tested with customers yet: about **$1,500 per study** (four generated formats, a 50-person tester panel, the Oasis research report and recommendation), or **$4,000 a month** for an agency running up to four studies. Tester pay comes out of the study price. The moat is the reaction data: every study adds second-by-second evidence about which openings hold attention, which is what a future format model would learn from.
 
 ## The score, and its limits
-Per tester, per second (0 to 100): 0 if the ad was swiped away or no face is in view; otherwise 50 if looking at the screen, plus up to 30 for expression change, plus up to 20 for a steady head. Per format per second: the average across testers. **Flinch moment:** the average moves 15 points or more from the previous second, or 30% or more of testers look away or swipe. **Format score:** average engagement over the 6 seconds times the share who watched to the end. On screen it is called the Neuro-Engagement Score.
+Per tester, per second (0 to 100): 0 if the ad was swiped away or no face is in view; otherwise 50 if looking at the screen, plus up to 30 for expression change, plus up to 20 for a steady head. Per format per second: the average across testers. **Flinch moment:** the average moves 15 points or more from the previous second, or 30% or more of testers look away or swipe. **Format score:** average engagement over the 6 seconds times the share who watched to the end. On screen it is called the Audience Attention Score (the study spec's name for it is the Neuro-Engagement Score).
 
 - It measures attention and facial response from the camera. It does not read the brain.
 - It is a simple starting formula. A small test cannot prove an ad will sell more.
