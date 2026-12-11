@@ -118,22 +118,33 @@ async function sync() {
   }
 }
 
-// There is no "after" cursor on the messages endpoint, so a reply is found by re-reading the
-// newest page and looking for a teammate message later than the one we sent.
+// There is no "after" cursor on the messages endpoint. Do NOT compare timestamps against the
+// POST response: its date field is not guaranteed, and one undefined makes every comparison
+// false, so replies arrive and are never seen. Snapshot the message ids first and look for an
+// agent message that is not in that set.
 async function ask(roomId, agentId, content, waitSec = 150) {
-  const sent = await api("POST", `/rooms/${roomId}/messages`, {
+  const before = await api("GET", `/rooms/${roomId}/messages?limit=50`);
+  const seen = new Set((before.messages ?? before).map((m) => m.id));
+
+  await api("POST", `/rooms/${roomId}/messages`, {
     content,
     mentions: [agentId],
     idempotency_key: `flinch-${Date.now()}-${agentId.slice(0, 8)}`,
   });
+
   const t0 = Date.now();
   while (Date.now() - t0 < waitSec * 1000) {
     await sleep(4000);
-    const page = await api("GET", `/rooms/${roomId}/messages?limit=25`);
-    const msgs = page.messages ?? page;
-    const reply = msgs.find(
-      (m) => m.id !== sent.id && new Date(m.sent_at) > new Date(sent.sent_at)
-        && m.sender_type !== "human" && (m.content ?? "").trim(),
+    let page;
+    try {
+      page = await api("GET", `/rooms/${roomId}/messages?limit=50`);
+    } catch (e) {
+      // The API returns the odd 502; a hiccup is not an answer.
+      console.error(`  (retrying after ${String(e.message ?? e).slice(0, 60)})`);
+      continue;
+    }
+    const reply = (page.messages ?? page).find(
+      (m) => !seen.has(m.id) && m.sender_type === "agent" && (m.content ?? "").trim(),
     );
     if (reply) return { sec: Math.round((Date.now() - t0) / 1000), reply };
   }
