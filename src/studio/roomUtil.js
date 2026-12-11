@@ -20,5 +20,5 @@ export const clock = (iso) => {
 export function aboutMoment(messages, formatName, second) {
   const name = formatName.toLowerCase();
   const re = new RegExp(`second\\s*${second}\\b|"second"\\s*:\\s*${second}\\b|\\b${second}\\s*s\\b|sec(?:ond)?\\.?\\s*${second}\\b`, "i");
-  return messages.filter((m) => roleOf(m) && m.text.toLowerCase().includes(name) && re.test(m.text));
+  return messages.filter((m) => roleOf(m) && !m.ack && m.text.toLowerCase().includes(name) && re.test(m.text));
 }

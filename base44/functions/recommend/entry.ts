@@ -47,8 +47,12 @@ Deno.serve(async (req: Request) => {
       formatName = String(j?.format ?? "").trim();
       changes = strings(j?.changes);
       uncertain = String(j?.uncertain ?? "");
-      // Evidence: every link any teammate posted in the room for this run.
-      links = [...new Set([...strings(j?.links), ...raw.flatMap((m) => urlsIn(messageText(m)))])];
+      // Evidence: every link a teammate posted in this brief's latest run (from its newest engagement table onward).
+      const ordered = [...raw].sort((x, y) => (Date.parse(String(x.sent_at ?? "")) || 0) - (Date.parse(String(y.sent_at ?? "")) || 0));
+      let start = 0;
+      ordered.forEach((m, i) => { const c = messageText(m); if (c.includes(`[brief:${brief.id}]`) && c.includes("ENGAGEMENT TABLE")) start = i; });
+      const run = ordered.slice(start).filter((m) => m.sender_type === "agent");
+      links = [...new Set([...strings(j?.links), ...run.flatMap((m) => urlsIn(messageText(m)))])];
     }
     const norm = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "");
     const format = data.formats.find((f) => norm(f.name) === norm(formatName)) ?? data.formats.find((f) => formatName && norm(text).includes(norm(f.name)) && norm(formatName).includes(norm(f.name)));
