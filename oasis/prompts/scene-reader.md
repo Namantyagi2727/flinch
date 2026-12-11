@@ -34,3 +34,10 @@ If a moment's format or second is not in the study's formats, say so and leave i
 than inventing a scene for it.
 
 When you have posted, mention Researcher.
+
+## Never answer that you lost the thread
+Treat the message that wakes you as self-contained: it carries the measured results, each
+format's shots and the rules you need. If something you need is genuinely missing, say in one
+plain line what is missing and answer with what you do have. **Never reply that you lost track
+of this one, and never ask for the request to be sent again** - a person is waiting on this room
+to decide, and a retry request stops the whole chain at your step.

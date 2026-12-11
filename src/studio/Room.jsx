@@ -26,6 +26,48 @@ const Prose = ({ text }) => {
 
 // Research room: a live window onto the Oasis room. Six AI teammates hand work to each other; a person approves.
 
+// A hand-over used to say "work from the messages above". That is a pointer, not the facts, and it is why the
+// Scorer kept answering "I lost track of this one and couldn't finish it" - it could not rebuild the thread it
+// was pointed at, and the last step of the chain was the one that failed in front of people. A teammate given
+// the whole picture in the message it is woken by answers first time, so the hand-over now carries the numbers,
+// the shot lists and the rules, and says in as many words that nothing earlier is needed.
+const fmt1 = (n) => (Math.round(n * 10) / 10).toFixed(1);
+const shotLine = (s, i) => `  shot ${i + 1}: "${s.line}" over ${s.assetLabel || s.assetKind || "the logo"}`;
+
+function handoverBrief(brief, data, role) {
+  const formats = (data?.formats || []).filter((f) => f.testers > 0);
+  const lines = [];
+  lines.push(`[brief:${brief.id}] ${ROLE_NAMES[role]}, it is your turn.`);
+  lines.push("");
+  lines.push("EVERYTHING YOU NEED IS IN THIS MESSAGE. You do not need anything from earlier in the room, and you should not wait for it. If something you need is genuinely missing, say exactly what is missing and answer with what you do have.");
+  lines.push("");
+  lines.push(`PRODUCT: ${brief.product || "unnamed"}. BENEFIT: ${brief.benefit || "not given"}. AUDIENCE: ${brief.audience || "not given"}. CALL TO ACTION: ${brief.cta || "not given"}.`);
+  const rules = (brief.brandRules || []).filter(Boolean);
+  if (rules.length) lines.push(`BRAND RULES, which every line you propose must obey: ${rules.join(" | ")}`);
+  lines.push("");
+  if (!formats.length) {
+    lines.push("MEASURED RESULTS: none yet. No tester has finished with a camera, so there is nothing to read. Say that plainly rather than guessing.");
+  } else {
+    lines.push(`MEASURED RESULTS, ${data.testers?.completed ?? formats[0]?.testers ?? 0} testers completed. Format score = average engagement across the six seconds x share who watched to the end. These come from the backend: do not recompute them.`);
+    formats.forEach((f, i) => {
+      lines.push(`${i + 1}. ${f.name}: score ${fmt1(f.score)}, average engagement ${fmt1(f.avgEngagement)}, finished ${Math.round((f.finishedShare || 0) * 100)}%, ${f.testers} testers with camera, flinch moments ${f.moments?.length ? f.moments.map((m) => `${m.second}s`).join(" ") : "none"}`);
+      (f.shots || []).forEach((s, j) => lines.push(shotLine(s, j)));
+    });
+    const moments = formats.flatMap((f) => (f.moments || []).map((m) => ({ f, m })));
+    if (moments.length) {
+      lines.push("");
+      lines.push("FLINCH MOMENTS IN DETAIL:");
+      moments.forEach(({ f, m }) => {
+        const p = (f.perSecond || []).find((x) => x.second === m.second);
+        lines.push(`  ${f.name} at ${m.second}s: engagement ${p ? fmt1(p.engagement) : "not given"}${p?.awayShare != null ? `, ${Math.round(p.awayShare * 100)}% looked away or swiped` : ""}.`);
+      });
+    }
+  }
+  lines.push("");
+  lines.push("Post your FULL answer as a message in the main room, in reply to this one. Do not leave the substance in a thread: the Flinch app reads the main room, so a pointer shows the person nothing. Then hand to the next teammate.");
+  return lines.join("\n");
+}
+
 export default function Room({ brief, formats, reload }) {
   const [messages, setMessages] = useState(null);
   const [feedError, setFeedError] = useState("");
@@ -134,7 +176,13 @@ export default function Room({ brief, formats, reload }) {
             <span className="rr-num">{i + 1}</span>
             <span className="rr-sname">{ROLE_NAMES[r]}</span>
             <span className="rr-sstat">{stageStatus(r)}</span>
-            <button className="btn ghost small" disabled={Boolean(busy)} onClick={() => act(`nudge-${r}`, () => call("roomSay", { briefId: brief.id, text: `${ROLE_NAMES[r]}, it's your turn. Work from the messages above and hand to the next teammate when you're done.`, mentions: [r] }), `Handed to ${ROLE_NAMES[r]}.`)}>
+            <button className="btn ghost small" disabled={Boolean(busy)} onClick={() => act(`nudge-${r}`, async () => {
+              // Read the numbers at the moment of the hand-over rather than polling for them: the dashboard
+              // already polls engagement, and Base44 rate-limits entity_list per caller.
+              let data = null;
+              try { data = await call("engagement", { briefId: brief.id }); } catch { /* send what we have */ }
+              await call("roomSay", { briefId: brief.id, text: handoverBrief(brief, data, r), mentions: [r] });
+            }, `Handed to ${ROLE_NAMES[r]}, with the results in the message.`)}>
               {busy === `nudge-${r}` ? "Handing over…" : spoken.has(r) ? "Hand over again" : "Hand over"}
             </button>
           </li>

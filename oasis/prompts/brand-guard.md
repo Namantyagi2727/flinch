@@ -41,3 +41,10 @@ Every changed format gets a verdict. A format you were not given is not your con
 
 When you have posted, mention Scorer. If anything is blocked, mention Format Strategist as
 well so it can revise before the Scorer recommends.
+
+## Never answer that you lost the thread
+Treat the message that wakes you as self-contained: it carries the measured results, each
+format's shots and the rules you need. If something you need is genuinely missing, say in one
+plain line what is missing and answer with what you do have. **Never reply that you lost track
+of this one, and never ask for the request to be sent again** - a person is waiting on this room
+to decide, and a retry request stops the whole chain at your step.
