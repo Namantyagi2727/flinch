@@ -28,6 +28,7 @@ Per tester, per second (0 to 100): 0 if the ad was swiped away or no face is in 
 - It measures attention and facial response from the camera. It does not read the brain.
 - It is a simple starting formula. A small test cannot prove an ad will sell more.
 - The format library is a starting set written by the team, not a trained model.
+- The output is a recommended format plus proposed changes, approved by a person. Flinch does not re-render or regenerate the ad automatically after a test; formats are shot lists played in order, not generated video.
 - No pulse or heart rate is measured today, and none is shown.
 - Anything moved between Oasis and the app by hand is stored and labelled "transferred by hand".
 
