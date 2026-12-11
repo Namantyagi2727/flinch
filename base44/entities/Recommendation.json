@@ -1,0 +1,139 @@
+{
+  "name": "Recommendation",
+  "type": "object",
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    }
+  },
+  "properties": {
+    "briefId": {
+      "type": "string"
+    },
+    "formatId": {
+      "type": "string"
+    },
+    "formatName": {
+      "type": "string"
+    },
+    "proposedChanges": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "scores": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "formatName": {
+            "type": "string"
+          },
+          "score": {
+            "type": "number"
+          },
+          "testers": {
+            "type": "integer"
+          },
+          "finishedShare": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "text": {
+      "type": "string"
+    },
+    "uncertain": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "oasis_api",
+        "transferred_by_hand"
+      ]
+    },
+    "oasisMessageId": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "approved",
+        "rejected"
+      ]
+    },
+    "approver": {
+      "type": "string"
+    },
+    "approvedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "briefId",
+    "status"
+  ]
+}

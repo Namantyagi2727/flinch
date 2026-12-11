@@ -1,48 +1,27 @@
 import React, { useEffect, useRef, useState } from "react";
 import { call } from "../api.js";
+import { clock, prose, roleOf, ROLE_NAMES, ROLE_ORDER } from "./roomUtil.js";
 
-// Room: a live window onto the Oasis creative room. Teammates' JSON blocks become cards; people can challenge,
-// talk, post the round summary, and approve or reject a proposed cut.
+// Research room: a live window onto the Oasis room. Six AI teammates hand work to each other; a person approves.
 
-const ROLE_LABEL = { audience: "Audience", editor: "Editor", guard: "Brand Guard", human: "Team" };
-
-function roleOf(m) {
-  const t = m.json?.type;
-  if (t === "finding") return "audience";
-  if (t === "edit_proposal") return "editor";
-  if (t === "guard") return "guard";
-  const from = String(m.from || "").toLowerCase();
-  if (from.includes("audience")) return "audience";
-  if (from.includes("editor")) return "editor";
-  if (from.includes("guard")) return "guard";
-  return "human";
-}
-
-const prose = (text) => String(text || "").replace(/```(?:json)?[ \t]*\r?\n[\s\S]*?```/gi, "").trim();
-const time = (iso) => {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-};
-
-export default function Room({ study, shots, reload }) {
+export default function Room({ brief, formats, reload }) {
   const [messages, setMessages] = useState(null);
   const [feedError, setFeedError] = useState("");
   const [actionError, setActionError] = useState("");
   const [ok, setOk] = useState("");
   const [busy, setBusy] = useState("");
   const [text, setText] = useState("");
-  const [mentions, setMentions] = useState(["audience"]);
-  const [round, setRound] = useState(study.phase === "retest" || study.phase === "decided" ? 2 : 1);
+  const [mentions, setMentions] = useState([]);
+  const [manual, setManual] = useState({ formatName: "", text: "", changes: "", links: "" });
   const bottom = useRef(null);
   const count = useRef(0);
 
-  // Poll the room every 4 s. Oasis has no webhooks, so the app asks.
   useEffect(() => {
     let stop = false;
     let timer;
     const tick = async () => {
       try {
-        const r = await call("oasisRoomFeed", { studyId: study.id });
+        const r = await call("roomFeed", { briefId: brief.id });
         if (stop) return;
         setMessages(r.messages || []);
         setFeedError("");
@@ -53,11 +32,8 @@ export default function Room({ study, shots, reload }) {
       timer = setTimeout(tick, 4000);
     };
     tick();
-    return () => {
-      stop = true;
-      clearTimeout(timer);
-    };
-  }, [study.id]);
+    return () => { stop = true; clearTimeout(timer); };
+  }, [brief.id]);
 
   useEffect(() => {
     if (messages && messages.length > count.current) bottom.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -79,103 +55,56 @@ export default function Room({ study, shots, reload }) {
     }
   };
 
-  const say = (e) => {
-    e.preventDefault();
-    if (!text.trim()) return setActionError("Type a message first.");
-    act("say", async () => {
-      await call("oasisSay", { studyId: study.id, text: text.trim(), mentions });
-      setText("");
-    }, "Sent to the room.");
-  };
-
-  const challenge = (m) =>
-    act(`why-${m.id}`, () =>
-      call("oasisSay", {
-        studyId: study.id,
-        text: `Why do you think that? Show the viewers' own words and how many said it, for: "${m.json?.claim || prose(m.text).slice(0, 200)}"`,
-        mentions: ["audience"],
-      }), "Challenge sent. Audience will answer in the room.");
-
-  const guardFor = (id) => (messages || []).filter((m) => m.json?.type === "guard" && String(m.json.proposalRef || "") === id).pop();
-
+  const spoken = new Set((messages || []).map(roleOf).filter(Boolean));
+  const next = ROLE_ORDER.find((r) => !spoken.has(r));
   const decide = (m, approve) => {
-    if (!approve && !window.confirm("Reject this proposed cut?")) return;
+    if (!approve && !window.confirm("Reject this recommendation?")) return;
     act(`${approve ? "approve" : "reject"}-${m.id}`, async () => {
-      const guard = guardFor(m.id);
-      await call("approveProposal", { studyId: study.id, oasisMessageId: m.id, approve, ...(guard ? { guardMessageId: guard.id } : {}) });
+      await call("recommend", { briefId: brief.id, approve, oasisMessageId: m.id });
       await reload();
-    }, approve ? "Approved. The third cut is created; switch the study to \"Retest live\" when you're ready for fresh viewers." : "Rejected. The room has been told.");
+    }, approve ? "Approved. The recommendation is on the dashboard and the room has been told." : "Rejected. The room has been told.");
   };
-
-  const shotLabel = (ref) => shots.find((s) => s.id === ref || String(s.label || "").toLowerCase() === String(ref).toLowerCase())?.label || `unknown shot (${ref})`;
-  const missingSetup = !study.creativeRoomId;
+  const byHand = (approve) => {
+    if (!manual.formatName) return setActionError("Choose the format the Scorer recommended.");
+    if (!manual.text.trim()) return setActionError("Paste the Scorer's recommendation text.");
+    act("manual", async () => {
+      await call("recommend", { briefId: brief.id, approve, manual: { formatName: manual.formatName, text: manual.text.trim(), changes: manual.changes.split("\n").map((s) => s.trim()).filter(Boolean), links: manual.links.split(/\s+/).filter((s) => /^https?:\/\//.test(s)) } });
+      await reload();
+    }, "Saved. It is labelled \"transferred by hand\" on the dashboard.");
+  };
 
   return (
-    <div className="grid2" style={{ gridTemplateColumns: "minmax(0, 2fr) minmax(260px, 1fr)", alignItems: "start" }}>
+    <div className="grid2" style={{ gridTemplateColumns: "minmax(0, 2fr) minmax(270px, 1fr)", alignItems: "start" }}>
       <div className="card">
         <div className="spread">
-          <h2>Creative room</h2>
+          <h2>Research room</h2>
           <span className={`tag ${feedError ? "hot" : "ok"}`}>{feedError ? "Not connected" : "Live from Oasis"}</span>
         </div>
-        {missingSetup ? <div className="warnmsg">This study has no creative room id yet. Add it on the Brief page under "Oasis room and teammates".</div> : null}
-        {feedError && !missingSetup ? <div className="error" role="alert">Can't read the room: {feedError}. Trying again every few seconds.</div> : null}
+        <p className="note">Signal Analyst → Scene Reader → Researcher → Format Strategist → Brand Guard → Scorer → a person approves.</p>
+        {feedError ? <div className="error" role="alert">{feedError} Trying again every few seconds.</div> : null}
         {messages === null && !feedError ? <p className="note">Connecting to the room…</p> : null}
-        {messages?.length === 0 ? <p className="note" style={{ margin: "0.8rem 0" }}>The room is quiet. Post the round summary to get Audience started.</p> : null}
+        {messages?.length === 0 ? <p className="note" style={{ margin: "0.8rem 0" }}>The room is quiet. Send the engagement table to start the research.</p> : null}
         <div style={{ marginTop: "1rem" }}>
           {(messages || []).map((m) => {
             const role = roleOf(m);
-            const j = m.json;
-            const guard = j?.type === "edit_proposal" ? guardFor(m.id) : null;
+            const isRec = role === "scorer" && (m.json?.type === "recommendation" || /recommend/i.test(m.text));
             return (
-              <div className={`msg ${role}`} key={m.id}>
-                <span className="who">{role === "human" ? m.from || "Team" : ROLE_LABEL[role]}</span>
-                <span className="when">{time(m.createdAt)}</span>
-                {prose(m.text) ? <div className="text">{prose(m.text)}</div> : null}
-
-                {j?.type === "finding" && (
+              <div className={`msg ${role || "human"}`} key={m.id}>
+                <span className="who">{role ? ROLE_NAMES[role] : m.from && !/^(human|user|api)$/i.test(m.from) ? m.from : "Flinch app / team"}</span>
+                <span className="when">{clock(m.createdAt)}</span>
+                <div className="text">{prose(m.text) || "(structured block only)"}</div>
+                {m.json ? <details><summary className="note" style={{ cursor: "pointer" }}>Structured block: {String(m.json.type || "data")}</summary><pre className="mono" style={{ whiteSpace: "pre-wrap" }}>{JSON.stringify(m.json, null, 2)}</pre></details> : null}
+                {(m.links || []).length && role ? <p className="note">Sources: {m.links.map((u) => <a key={u} href={u} target="_blank" rel="noreferrer" style={{ marginRight: 8 }}>{new URL(u).hostname}</a>)}</p> : null}
+                {isRec ? (
                   <div className="block">
-                    <span className="tag" style={{ color: "#2f6fd6" }}>Finding</span>
-                    <h3 style={{ margin: "0.4rem 0" }}>{j.claim}</h3>
-                    {(j.quotes || []).map((q, i) => <div className="quote" key={i}>"{q}"</div>)}
-                    <p className="note">
-                      {(j.sessionIds || []).length} viewer{(j.sessionIds || []).length === 1 ? "" : "s"}
-                      {typeof j.momentSec === "number" ? ` · at ${j.momentSec}s` : ""}
-                    </p>
-                    <button className="btn ghost small" style={{ marginTop: "0.5rem" }} disabled={Boolean(busy)} onClick={() => challenge(m)}>
-                      {busy === `why-${m.id}` ? "Asking…" : "Why do you think that?"}
-                    </button>
-                  </div>
-                )}
-
-                {j?.type === "edit_proposal" && (
-                  <div className="block">
-                    <span className="tag" style={{ color: "#8a45c9" }}>Proposed third cut</span>
-                    <p style={{ margin: "0.5rem 0" }}><b>{(j.shotIds || []).map(shotLabel).join(" → ") || "No shots listed"}</b></p>
-                    {j.caption ? <p>Caption: "{j.caption}"</p> : null}
-                    {j.reason ? <p className="note" style={{ margin: "0.3rem 0" }}>{j.reason}</p> : null}
-                    {(j.keptLocked || []).length ? <p className="note">Locked elements kept: {j.keptLocked.join(", ")}</p> : null}
-                    <p style={{ margin: "0.6rem 0" }}>
-                      {guard?.json?.verdict === "pass" ? <span className="tag ok">Brand Guard passed</span> : guard?.json?.verdict === "flag" ? <span className="tag hot">Brand Guard flagged</span> : <span className="tag warn">Waiting for Brand Guard</span>}
-                      {guard?.json?.notes ? <span className="note"> {guard.json.notes}</span> : null}
-                    </p>
-                    <div className="row">
-                      <button className="btn hot small" disabled={Boolean(busy)} onClick={() => decide(m, true)}>
-                        {busy === `approve-${m.id}` ? "Approving…" : "Approve for viewers"}
-                      </button>
-                      <button className="btn ghost small" disabled={Boolean(busy)} onClick={() => decide(m, false)}>
-                        {busy === `reject-${m.id}` ? "Rejecting…" : "Reject"}
-                      </button>
+                    <span className="tag ok">Recommendation{m.json?.format ? `: ${m.json.format}` : ""}</span>
+                    <div className="row" style={{ marginTop: "0.6rem" }}>
+                      <button className="btn hot small" disabled={Boolean(busy)} onClick={() => decide(m, true)}>{busy === `approve-${m.id}` ? "Approving…" : "Approve"}</button>
+                      <button className="btn ghost small" disabled={Boolean(busy)} onClick={() => decide(m, false)}>{busy === `reject-${m.id}` ? "Rejecting…" : "Reject"}</button>
                     </div>
-                    <p className="note" style={{ marginTop: "0.4rem" }}>Nothing reaches viewers until a person approves it here.</p>
+                    <p className="note" style={{ marginTop: "0.4rem" }}>Nothing counts as the recommendation until a person approves it here.</p>
                   </div>
-                )}
-
-                {j?.type === "guard" && (
-                  <div className="block">
-                    <span className={`tag ${j.verdict === "pass" ? "ok" : "hot"}`}>Brand check: {j.verdict === "pass" ? "pass" : "flag"}</span>
-                    {j.notes ? <p style={{ marginTop: "0.4rem" }}>{j.notes}</p> : null}
-                  </div>
-                )}
+                ) : null}
               </div>
             );
           })}
@@ -187,31 +116,38 @@ export default function Room({ study, shots, reload }) {
         {actionError ? <div className="error" role="alert">{actionError}</div> : null}
         {ok ? <div className="okmsg" role="status">{ok}</div> : null}
         <div className="card">
-          <h3>Tell the room what viewers did</h3>
-          <p className="note" style={{ margin: "0.3rem 0 0.6rem" }}>Posts the counts and every viewer's answers for a round. Audience reads them and reports findings.</p>
-          <div className="row">
-            <select value={round} onChange={(e) => setRound(Number(e.target.value))} style={{ width: "auto" }}>
-              <option value={1}>Round 1</option>
-              <option value={2}>Retest</option>
-            </select>
-            <button className="btn small" disabled={Boolean(busy)} onClick={() => act("summary", () => call("oasisPostSummary", { studyId: study.id, round }), "Summary posted to the room.")}>
-              {busy === "summary" ? "Posting…" : "Post summary"}
-            </button>
-          </div>
+          <h3>1. Send the results to the room</h3>
+          <p className="note" style={{ margin: "0.3rem 0 0.6rem" }}>Posts engagement per second, flinch moments, scores and each format's shots, and hands it to the Signal Analyst.</p>
+          <button className="btn small" disabled={Boolean(busy)} onClick={() => act("table", () => call("roomPostEngagement", { briefId: brief.id }), "Engagement table sent. The Signal Analyst starts the chain.")}>{busy === "table" ? "Sending…" : "Send engagement table"}</button>
         </div>
-        <form className="card" onSubmit={say}>
-          <h3>Say something</h3>
-          <div className="row" style={{ margin: "0.5rem 0" }}>
-            {["audience", "editor", "guard"].map((r) => (
-              <label key={r} className="row" style={{ gap: "0.3rem" }}>
-                <input type="checkbox" checked={mentions.includes(r)} onChange={(e) => setMentions(e.target.checked ? [...mentions, r] : mentions.filter((x) => x !== r))} />
-                @{ROLE_LABEL[r]}
-              </label>
+        <div className="card">
+          <h3>2. Keep the chain moving</h3>
+          <p className="note" style={{ margin: "0.3rem 0 0.6rem" }}>Teammates hand off to each other. If one doesn't pick up, hand it over yourself.</p>
+          <div className="row">
+            {ROLE_ORDER.map((r) => (
+              <button key={r} className={`btn small ${r === next ? "" : "ghost"}`} disabled={Boolean(busy)} onClick={() => act(`nudge-${r}`, () => call("roomSay", { briefId: brief.id, text: `${ROLE_NAMES[r]}, it's your turn. Work from the messages above and hand to the next teammate when you're done.`, mentions: [r] }), `Handed to ${ROLE_NAMES[r]}.`)}>
+                {busy === `nudge-${r}` ? "…" : `${spoken.has(r) ? "✓ " : ""}${ROLE_NAMES[r]}`}
+              </button>
             ))}
           </div>
-          <textarea value={text} maxLength={4000} onChange={(e) => setText(e.target.value)} placeholder="Editor, propose a third cut that fixes what Audience found. Keep the locked elements." />
+        </div>
+        <form className="card" onSubmit={(e) => { e.preventDefault(); if (!text.trim()) return setActionError("Type a message first."); act("say", async () => { await call("roomSay", { briefId: brief.id, text: text.trim(), mentions }); setText(""); }, "Sent to the room."); }}>
+          <h3>Say something</h3>
+          <div className="row" style={{ margin: "0.5rem 0", gap: "0.3rem 0.8rem" }}>
+            {ROLE_ORDER.map((r) => <label key={r} className="row" style={{ gap: "0.25rem", fontSize: "0.85rem" }}><input type="checkbox" checked={mentions.includes(r)} onChange={(e) => setMentions(e.target.checked ? [...mentions, r] : mentions.filter((q) => q !== r))} />{ROLE_NAMES[r]}</label>)}
+          </div>
+          <textarea value={text} maxLength={4000} onChange={(e) => setText(e.target.value)} placeholder="Researcher, what explains the drop at second 2 of Logo-first?" />
           <button className="btn small" style={{ marginTop: "0.5rem" }} disabled={Boolean(busy)}>{busy === "say" ? "Sending…" : "Send to room"}</button>
         </form>
+        <details className="card">
+          <summary style={{ cursor: "pointer", fontWeight: 600 }}>If the connection to Oasis is down</summary>
+          <p className="note" style={{ margin: "0.5rem 0" }}>Paste the Scorer's recommendation from the Oasis room. It is stored and shown as "transferred by hand".</p>
+          <label className="field"><span>Recommended format</span><select value={manual.formatName} onChange={(e) => setManual({ ...manual, formatName: e.target.value })}><option value="">Choose…</option>{formats.map((f) => <option key={f.id} value={f.name}>{f.name}</option>)}</select></label>
+          <label className="field"><span>Scorer's message</span><textarea value={manual.text} onChange={(e) => setManual({ ...manual, text: e.target.value })} /></label>
+          <label className="field"><span>Proposed changes (one per line)</span><textarea value={manual.changes} onChange={(e) => setManual({ ...manual, changes: e.target.value })} /></label>
+          <label className="field"><span>Research links (one per line)</span><textarea value={manual.links} onChange={(e) => setManual({ ...manual, links: e.target.value })} /></label>
+          <div className="row"><button type="button" className="btn hot small" disabled={Boolean(busy)} onClick={() => byHand(true)}>Approve</button><button type="button" className="btn ghost small" disabled={Boolean(busy)} onClick={() => byHand(false)}>Reject</button></div>
+        </details>
       </div>
     </div>
   );

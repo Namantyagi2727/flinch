@@ -1,0 +1,145 @@
+{
+  "name": "Brief",
+  "type": "object",
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    }
+  },
+  "properties": {
+    "product": {
+      "type": "string"
+    },
+    "benefit": {
+      "type": "string"
+    },
+    "audience": {
+      "type": "string"
+    },
+    "brandRules": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "cta": {
+      "type": "string"
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "image",
+              "video"
+            ]
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "logoUrl": {
+      "type": "string"
+    },
+    "oasisRoomId": {
+      "type": "string"
+    },
+    "oasisAgents": {
+      "type": "object",
+      "properties": {
+        "signal": {
+          "type": "string"
+        },
+        "scene": {
+          "type": "string"
+        },
+        "researcher": {
+          "type": "string"
+        },
+        "strategist": {
+          "type": "string"
+        },
+        "guard": {
+          "type": "string"
+        },
+        "scorer": {
+          "type": "string"
+        }
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "testing",
+        "reviewed",
+        "approved"
+      ],
+      "default": "draft"
+    }
+  },
+  "required": [
+    "product"
+  ]
+}

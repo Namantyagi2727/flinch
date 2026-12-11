@@ -1,4 +1,10 @@
-# Feed filler clips
+# Feed filler clips — SUPERSEDED
+
+> **Not part of the build any more.** Under `docs/SPEC-FINAL.md` a tester watches the four
+> generated formats in random order, with no filler videos around them. Kept only for the
+> record of what the stock URLs do, which is still useful if anything ever fetches a remote
+> clip server-side.
+
 
 The viewer sees one cut of our ad among ordinary filler videos, so the feed behaves like a
 short-video app and the ad is not the only thing on screen. Fillers are never our ad and are

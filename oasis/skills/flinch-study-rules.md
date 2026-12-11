@@ -1,92 +1,98 @@
 # Flinch study rules
 
-Workspace skill. Assigned to Audience, Editor and Brand Guard. This file is the only source
-for what the brand may claim, what may not change, and how recall is counted. If something
-is not written here, say it needs human review rather than guessing.
+Workspace skill. Assigned to all six teammates. This is the only source for the brief, the
+formats, the assets and the brand rules. If something is not written here, say it needs human
+review rather than guessing.
 
-Paste this into Oasis → Skills as "Flinch study rules" and assign it to all three teammates.
+Paste into Oasis → Skills as "Flinch study rules" and assign it to all six teammates.
 
-> **Status: draft, awaiting Khyati's and Naman's approval.** The product is decided (water
-> bottle). Everything below is a proposal written *before* any viewer answers exist, which is
-> the point of writing it now — the recall rule must be fixed before anyone reads an answer.
-> Change anything here freely before the first study; change nothing after it starts.
+> **Status: the brief and brand rules are filled in from the company's input.** Fields in
+> CAPITALS are still to be filled by KT before the first test. The brand rules must be final
+> before any format is generated, because generation enforces them.
 
-## The study
-- Brand: **invented for this study — not a real company.** See "Rights" below.
-- Product: a reusable water bottle whose lid opens with one hand.
-- The question the test must answer: *does opening on the story cost us the viewer
-  understanding what the bottle actually does?*
-- The disagreement:
-  - **Creator:** open on the person who cannot drink because their hands are full. The story
-    makes people care, and the bottle means nothing until you feel the problem.
-  - **Client:** open on the close-up of the lid flicking open one-handed. Viewers have two
-    seconds; they must see what it does.
-- Cut A, "Story open" (creator's): `shot_01 → shot_02 → shot_04`
-- Cut B, "Product open" (client's): `shot_02 → shot_01 → shot_04`
-- The cut the creator would otherwise ship, and so the retest baseline: **Cut A, "Story open"**
+## The brief
+| Field | Value |
+|---|---|
+| Product | PRODUCT NAME |
+| One-line benefit | BENEFIT |
+| Audience | WHO IT IS FOR |
+| Call to action | CTA |
 
-## Shots available to the Editor
-Filled in from `render/shots.mjs` output once the clips are cut.
+## Assets available
+Six to nine short clips or still images, plus a logo. Formats may only use these.
 
-| Shot id | What it shows | Seconds | Locked |
-|---|---|---|---|
-| `shot_01` | The problem, wide: someone with full hands who cannot open a drink | — | yes, performance |
-| `shot_02` | The feature, close: one hand flicks the lid open | — | no |
-| `shot_03` | The relief: same person drinking, carrying on | — | no |
-| `shot_04` | The bottle alone, still, clean background | — | no |
-| `shot_05` | Hands full **and** the lid opening, in one frame | — | no |
+| Asset id | What it shows | Type |
+|---|---|---|
+| `asset_01` | DESCRIPTION | clip / still |
+| `logo` | The brand logo | still |
 
-The Editor may only use shot ids from this table, in any order. It may not invent, trim or
-re-time a shot. `shot_05` exists so a third cut can hold the story and the benefit in the
-same beat — but nothing says the Editor must use it. The viewers' answers decide.
+## The four formats
+Each format is a 6-second hook: 3 shots of 2 seconds, one on-screen line per shot, a call to
+action on the last shot. Seconds 0–1 are shot 1, 2–3 shot 2, 4–5 shot 3.
 
-## Locked elements — these never change
-- The music track
-- The performance in `shot_01`
-- The product fact: the lid opens with one hand
-- Total length: no longer than the longer of the two original cuts
+| Format | Shot order | Purpose |
+|---|---|---|
+| Logo-first | Logo, product, use | The baseline most brands default to |
+| Problem-first | The viewer's problem as a question, product, result | Opens on the viewer, not the brand |
+| Product-in-use | Product being used, benefit, logo | Shows what it does immediately |
+| First-person | A person speaking to camera, product, call to action | Looks like a creator post |
 
-Every proposal must list all of these in `keptLocked`.
+The format library is a starting set written by the team. It is not a trained model. Every
+test adds reaction data, and that data is what a future model would learn from. Say this
+plainly if it comes up; do not let anyone call it trained.
 
-## Approved claims — what the brand may say
-Allowed, word for word or close:
-- "Opens with one hand"
-- "Open it with your hands full"
-- "One hand. That's it."
+## Brand rules — enforced at generation and checked by Brand Guard
+Allowed claims, word for word or close:
+- ALLOWED CLAIM
+- ALLOWED CLAIM
 
-Not allowed without new approval:
-- Absolutes: "never", "always", "best", "guaranteed", "#1", "only bottle that…"
-- Anything about insulation, temperature, how long it keeps ice or heat, materials, BPA,
-  health, safety, leak-proofing, capacity or price — none of that was filmed or established
-- Any comparison to another bottle or named competitor
-- Any claim the footage does not show
+Never allowed without new approval:
+- Absolutes and superlatives: "never", "always", "best", "guaranteed", "#1", "only"
+- Any benefit, health, safety, speed, materials or price claim the assets do not establish
+- Any comparison to a named competitor
+- Any claim about results, sales or performance
 
-## Rights
-The ad is for an **invented brand**. No real manufacturer's logo, label or wording may be
-visible in any shot, and no claim may be made on a real company's behalf. If a label is
-visible in the footage, Brand Guard flags the shot and it is reshot or the label is turned
-away. This is not a style preference: an ad carrying a real brand's mark and claims we
-invented would be passing off our words as theirs.
+Tone: TONE. Words we do not use: FORBIDDEN WORDS.
 
-## The recall rule — written before any answers are read
-- **Recall = 1** when the viewer's unaided answer, with no prompting, names a water bottle or
-  drink bottle, or names the brand. Describing only a person, a hand or "someone struggling"
-  is 0.
-- **Main measure = 1** when the viewer's answer to "what does the product do" says, in their
-  own words, that it opens or can be used with one hand, or with your hands full. Saying only
-  "holds water", "it's a bottle" or naming a benefit we never claimed is 0.
-- **Main measure for the retest: the main measure above.** Secondary: completion.
+Rights: no third party's logo, mark or wording may appear in any asset. If one is visible,
+Brand Guard flags the asset and it is replaced or reframed.
 
-Whoever applies this rule must not know which cut the viewer watched. The rule is applied as
-written; nobody rewrites it after seeing answers. "We cannot tell the two cuts apart" is a
-valid result and is reported as such, with counts and uncertainty.
+## The engagement score
+Per tester, per second, 0–100: 0 if the format was swiped away or no face is present;
+otherwise 50 for looking at the screen, up to 30 for expression change, up to 20 for a steady
+head. Per format per second is the average across testers, always shown with the tester
+count. A **flinch moment** is a second where the average moves 15 points or more from the
+previous second, or where 30% or more of testers look away or swipe. **Format score** is the
+average engagement across the six seconds multiplied by the share who watched to the end.
+
+It is called the Neuro-Engagement Score. Two limits bind every teammate:
+- It measures attention and facial response from the camera. **It does not measure the brain.**
+- It is a simple starting formula. **It is not proven to raise sales.**
 
 ## Privacy
-Viewers' quotes carry no names. A viewer's answers are never shown or described to another
-viewer. The camera stays off unless the viewer turns it on.
+Signals are computed on the tester's phone. Only numbers are sent. No video, image or name is
+stored. Tester ids are random. No heart-rate or pulse number may be shown that was not
+measured; the smartwatch tier is recorded as a choice and marked "coming soon".
+
+## The four studies behind the score
+Researcher may cite these where they fit, and must not stretch them: none studied this
+product, this audience or a six-second phone hook.
+
+| Finding | Study |
+|---|---|
+| Eye tracking and facial expression during online video ads; joy, surprise and concentrated attention were tied to whether people kept watching. | Teixeira, Wedel and Pieters, *Emotion-Induced Engagement in Internet Video Advertisements*, Journal of Marketing Research, 2012 |
+| Over 12,000 webcam facial responses from 1,223 people to 170 ads; facial responses predicted ad liking, and purchase intent less strongly. | McDuff, El Kaliouby, Cohn and Picard, *Predicting Ad Liking and Purchase Intent*, IEEE Transactions on Affective Computing, 2015 |
+| Six ad-testing methods compared; body-and-brain measures explained market response beyond surveys, brain imaging most. | Venkatraman et al., *Predicting Advertising Success Beyond Traditional Measures*, Journal of Marketing Research, 2015 |
+| Pulse can be estimated from face video with an ordinary camera. | van der Kooij and Naber, *An open-source remote heart rate imaging method*, Behavior Research Methods, 2019 |
+
+Flinch uses attention and facial response. It does not use brain imaging, and the third study
+found brain imaging was the strongest predictor — say so if the score is challenged.
 
 ## Who may do what
-- Audience reports; it cannot edit and cannot propose cuts.
-- Editor proposes; it cannot send anything to viewers and cannot approve its own cut.
-- Brand Guard checks; it cannot edit or propose.
-- A person approves before any cut reaches a viewer.
+- Signal Analyst reports numbers; it never names a cause.
+- Scene Reader describes what was on screen; it never judges.
+- Researcher cites real sources with links, or says it found none; it never invents one.
+- Format Strategist proposes changes inside the brand rules; it cannot approve them.
+- Brand Guard passes or blocks and quotes the rule; it cannot edit or propose.
+- Scorer ranks and recommends; it cannot decide.
+- A person approves. Nothing is final until they do.

@@ -36,4 +36,4 @@ export async function call(name, input) {
 }
 
 export const pct = (x) => (typeof x === "number" && Number.isFinite(x) ? `${Math.round(x * 100)}%` : "–");
-export const viewerUrl = (studyId) => `${window.location.origin}${window.location.pathname}#/v/${studyId}`;
+export const testerUrl = (briefId) => `${window.location.origin}${window.location.pathname}#/t/${briefId}`;

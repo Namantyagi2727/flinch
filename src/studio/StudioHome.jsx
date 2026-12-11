@@ -8,25 +8,25 @@ export default function StudioHome() {
 }
 
 function Home({ user }) {
-  const [studies, setStudies] = useState(null);
-  const [title, setTitle] = useState("");
+  const [briefs, setBriefs] = useState(null);
+  const [product, setProduct] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const nav = useNavigate();
 
   useEffect(() => {
-    db.Study.list().then(setStudies).catch((e) => setError(errorText(e)));
+    db.Brief.list().then(setBriefs).catch((e) => setError(errorText(e)));
   }, []);
 
   const create = async (e) => {
     e.preventDefault();
     if (busy) return;
-    if (!title.trim()) return setError("Give the study a title first.");
+    if (!product.trim()) return setError("Name the product first.");
     setBusy(true);
     setError("");
     try {
-      const s = await db.Study.create({ title: title.trim(), phase: "setup", secondaryMeasure: "completion", lockedElements: [] });
-      nav(`/studio/${s.id}/brief`);
+      const b = await db.Brief.create({ product: product.trim(), status: "draft", brandRules: [], assets: [] });
+      nav(`/studio/${b.id}/brief`);
     } catch (err) {
       setError(errorText(err));
       setBusy(false);
@@ -37,39 +37,33 @@ function Home({ user }) {
     <div className="studio">
       <header className="masthead">
         <span className="logo">Flinch<span>.</span></span>
-        <span className="row note">
-          {userName(user)}
-          <button className="btn ghost small" onClick={() => base44.auth.logout()}>Sign out</button>
-        </span>
+        <span className="row note">{userName(user)}<button className="btn ghost small" onClick={() => base44.auth.logout()}>Sign out</button></span>
       </header>
-      <h1 style={{ margin: "1.5rem 0 0.4rem" }}>Which opening do real viewers actually get?</h1>
+      <h1 style={{ margin: "1.5rem 0 0.4rem", maxWidth: "46rem" }}>Flinch makes the ad formats, watches real people watch them, and tells you which one to run and why.</h1>
       <p className="note" style={{ maxWidth: "44rem" }}>
-        Put two competing openings in front of fresh viewers, let an AI researcher ask each one a follow-up, and let the room propose a third cut you can test fairly.
+        Give it a product, brand rules and a few assets. It generates four 6-second openings, testers watch them on their phones while the front camera reads attention and facial response on the device, and a research room of AI teammates in Oasis studies every flinch moment and recommends one format for a person to approve.
       </p>
       {error ? <div className="error" role="alert">{error}</div> : null}
       <div className="grid2" style={{ marginTop: "1.2rem" }}>
         <div className="card">
-          <h2>Studies</h2>
-          {studies === null && !error ? <p className="note">Loading…</p> : null}
-          {studies?.length === 0 ? <p className="note" style={{ marginTop: "0.5rem" }}>No studies yet. Start one on the right.</p> : null}
+          <h2>Briefs</h2>
+          {briefs === null && !error ? <p className="note">Loading…</p> : null}
+          {briefs?.length === 0 ? <p className="note" style={{ marginTop: "0.5rem" }}>No briefs yet. Start one on the right.</p> : null}
           <table className="t" style={{ marginTop: "0.5rem" }}>
             <tbody>
-              {(studies || []).map((s) => (
-                <tr key={s.id}>
-                  <td><Link to={`/studio/${s.id}/brief`}><b>{s.title}</b></Link><div className="note">{s.brand}</div></td>
-                  <td><span className="tag muted">{s.phase || "setup"}</span></td>
+              {(briefs || []).map((b) => (
+                <tr key={b.id}>
+                  <td><Link to={`/studio/${b.id}/brief`}><b>{b.product}</b></Link><div className="note">{b.benefit}</div></td>
+                  <td><span className="tag muted">{b.status || "draft"}</span></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         <form className="card" onSubmit={create}>
-          <h2>New study</h2>
-          <label className="field" style={{ marginTop: "0.7rem" }}>
-            <span>Title</span>
-            <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Story open vs product open" />
-          </label>
-          <button className="btn" disabled={busy}>{busy ? "Creating…" : "Create study"}</button>
+          <h2>New brief</h2>
+          <label className="field" style={{ marginTop: "0.7rem" }}><span>Product name</span><input type="text" value={product} onChange={(e) => setProduct(e.target.value)} /></label>
+          <button className="btn" disabled={busy}>{busy ? "Creating…" : "Create brief"}</button>
         </form>
       </div>
     </div>
