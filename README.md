@@ -34,7 +34,9 @@ Per tester, per second (0 to 100): 0 if the ad was swiped away or no face is in 
 ## Where Base44 does the work
 - Hosts every screen: the studio and the tester page (`src/`, React, deployed with the Base44 CLI).
 - Database (`base44/entities`): Brief, Format, Session, Signal, Moment, Recommendation, with row-level rules so the studio needs a sign-in and tester sessions and signals are reachable only through functions.
-- Auth for the studio, file storage for the assets, and the AI model call that writes the formats.
+- Auth for the studio (Google or email with a one-time code), file storage for the assets, and the AI model call (InvokeLLM) that writes the formats inside the brand rules.
+- Realtime: the dashboard subscribes to Base44 realtime events, so the chart, tester count and flinch moments update as each tester finishes (it falls back to a 5-second refresh and says which one is running).
+- Email: when a person approves the recommendation, Base44's SendEmail sends the approver a report with the recommended format, the proposed changes, the scores with tester counts and the cited research links.
 - Backend functions (`base44/functions`): `generateFormats` (generator with brand-rule rejection), `testerStart` and `testerSignals` (random order, numbers-only intake), `engagement` (score, flinch moments, format score; formula in `base44/shared/engagement.ts`, tested in `tests/engagement.test.ts`), and the Oasis bridge `roomPostEngagement`, `roomFeed`, `roomSay`, `recommend`.
 
 ## Where Oasis does the work
