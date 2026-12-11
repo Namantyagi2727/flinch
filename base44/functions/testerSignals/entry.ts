@@ -38,6 +38,8 @@ Deno.serve(async (req: Request) => {
     const existing = (await where(db.Signal, { sessionId: session.id })).find((x) => x.formatId === body.formatId);
     if (existing) return json({ ok: true, duplicate: true }); // first viewing counts; a replayed send changes nothing
     await db.Signal.create(data);
+    // Signal rows are closed to browsers; touching the brief gives open dashboards a realtime event.
+    try { await db.Brief.update(session.briefId, { lastSignalAt: new Date().toISOString() }); } catch { /* the 5 s poll still picks it up */ }
     if (body.last === true) await db.Session.update(session.id, { completed: true, camera: body.camera === true });
     return json({ ok: true });
   } catch (e) {

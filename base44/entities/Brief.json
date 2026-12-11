@@ -128,6 +128,10 @@
         }
       }
     },
+    "lastSignalAt": {
+      "type": "string",
+      "description": "When the latest tester signal arrived; lets the dashboard update live"
+    },
     "status": {
       "type": "string",
       "enum": [

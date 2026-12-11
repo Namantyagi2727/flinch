@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { call } from "../api.js";
+import { base44, call } from "../api.js";
 import { aboutMoment, prose, roleOf, ROLE_NAMES } from "./roomUtil.js";
 
 // Dashboard: engagement per second for every format, flinch moments, format scores, the recommendation and its evidence.
@@ -15,6 +15,7 @@ export default function Dashboard({ brief }) {
   const [room, setRoom] = useState([]);
   const [roomNote, setRoomNote] = useState("");
   const [picked, setPicked] = useState(null); // {formatId, second}
+  const [realtime, setRealtime] = useState(false); // true once a Base44 realtime event has arrived
 
   useEffect(() => {
     let stop = false;
@@ -35,7 +36,19 @@ export default function Dashboard({ brief }) {
       timer = setTimeout(tick, 5000);
     };
     tick();
-    return () => { stop = true; clearTimeout(timer); };
+    // Base44 realtime: refresh the moment a tester's numbers, a moment or an approval lands. The 5 s check stays as the fallback.
+    const unsubs = [];
+    for (const name of ["Brief", "Moment", "Recommendation"]) {
+      try {
+        unsubs.push(base44.entities[name].subscribe((ev) => {
+          if (stop || !(ev?.id === brief.id || ev?.data?.briefId === brief.id || ev?.data?.id === brief.id)) return;
+          setRealtime(true);
+          clearTimeout(timer);
+          tick();
+        }));
+      } catch { /* realtime not available: the 5 s check keeps running */ }
+    }
+    return () => { stop = true; clearTimeout(timer); unsubs.forEach((u) => { try { u(); } catch { /* already closed */ } }); };
   }, [brief.id]);
 
   if (error && !data) return <div className="error" role="alert">Can't load results: {error}</div>;
@@ -56,6 +69,7 @@ export default function Dashboard({ brief }) {
         <div className="spread">
           <h2>Engagement per second</h2>
           <span className="row">
+            <span className="tag ok" title={realtime ? "Updates pushed by Base44 realtime" : "No realtime event yet; checking every 5 seconds"}><span className="livedot" />{realtime ? "Live · Base44 realtime" : "Live · checking every 5 s"}</span>
             <span className="tag muted">{data.testers.completed} tester{data.testers.completed === 1 ? "" : "s"} completed</span>
             <span className="tag muted">{data.testers.withCamera} with camera signals</span>
             <span className="tag warn">Experimental</span>
@@ -146,6 +160,7 @@ export default function Dashboard({ brief }) {
                 <span className="note">{new Date(rec.approvedAt).toLocaleString()}</span>
               </p>
               {rec.source === "transferred_by_hand" ? <p className="tag byhand" style={{ margin: "0.3rem 0" }}>Transferred by hand from the Oasis room</p> : <p className="note">Read from the Oasis room through the API.</p>}
+              {rec.reportEmailedTo ? <p className="note">Report emailed to {rec.reportEmailedTo} (Base44 email).</p> : rec.reportEmailError ? <p className="note">The report email was not sent: {rec.reportEmailError}</p> : null}
               <h1 style={{ margin: "0.5rem 0" }}>Run {rec.formatName}.</h1>
               {(rec.proposedChanges || []).length ? <><h3>Changes to make</h3><ul>{rec.proposedChanges.map((c, i) => <li key={i}>{c}</li>)}</ul></> : null}
               {rec.uncertain ? <p className="note"><b>Still uncertain:</b> {rec.uncertain}</p> : null}

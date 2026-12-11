@@ -21,7 +21,8 @@ const strings = (x: unknown): string[] => (Array.isArray(x) ? x.map(asLine).filt
 
 Deno.serve(async (req: Request) => {
   try {
-    const ctx = await roomContext(req, createClientFromRequest(req));
+    const base44 = createClientFromRequest(req);
+    const ctx = await roomContext(req, base44);
     if (ctx.fail) return ctx.fail;
     const { body, db, brief, oasis, user } = ctx;
     if (typeof body.approve !== "boolean") return json({ error: "approve must be true or false" }, 400);
@@ -75,6 +76,28 @@ Deno.serve(async (req: Request) => {
       approvedAt: now,
     });
     if (body.approve) await db.Brief.update(brief.id, { status: "approved" });
+
+    // Email the report to the person who approved (Base44 SendEmail). Never to testers.
+    let emailedTo = "";
+    let emailError = "";
+    if (body.approve) {
+      if (!user.email) emailError = "no email address on the approver's account";
+      else {
+        try {
+          const origin = req.headers.get("origin") || "https://flinch-df48fc76.base44.app";
+          await base44.asServiceRole.integrations.Core.SendEmail({
+            to: user.email,
+            from_name: "Flinch",
+            subject: `Flinch report: run ${format.name} (${brief.product})`,
+            body: reportHtml({ product: String(brief.product ?? ""), formatName: format.name, changes, links, uncertain, source, approver: user.name, testers: data.testers, formats: data.formats, url: `${origin}/#/studio/${brief.id}/dashboard` }),
+          });
+          emailedTo = maskEmail(user.email);
+        } catch (e) {
+          emailError = (e as Error).message.slice(0, 200);
+        }
+      }
+      await db.Recommendation.update(rec.id, { reportEmailedTo: emailedTo, reportEmailError: emailError });
+    }
     const scorer = brief.oasisAgents?.scorer ? [String(brief.oasisAgents.scorer)] : [];
     let posted = true;
     try {
@@ -83,9 +106,29 @@ Deno.serve(async (req: Request) => {
       if (!(e instanceof OasisError)) throw e;
       posted = false;
     }
-    return json({ recommendationId: rec.id, status: rec.status, postedToRoom: posted });
+    return json({ recommendationId: rec.id, status: rec.status, postedToRoom: posted, reportEmailedTo: emailedTo, reportEmailError: emailError });
   } catch (e) {
     if (e instanceof OasisError) return json({ error: `Can't read the Oasis room (${e.message}). Nothing was saved. You can paste the recommendation by hand instead.` }, 502);
     return json({ error: `recommend failed: ${(e as Error).message}` }, 500);
   }
 });
+
+const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
+const maskEmail = (e: string) => e.replace(/^(.).*(@.*)$/, "$1•••$2");
+// deno-lint-ignore no-explicit-any
+function reportHtml(r: { product: string; formatName: string; changes: string[]; links: string[]; uncertain: string; source: string; approver: string; testers: any; formats: any[]; url: string }): string {
+  const rows = r.formats.map((f) => `<tr><td style="padding:4px 12px 4px 0">${esc(f.name)}</td><td style="padding:4px 12px 4px 0">${Math.round(f.score * 10) / 10}</td><td style="padding:4px 12px 4px 0">${Math.round(f.finishedShare * 100)}% finished</td><td style="padding:4px 0">${f.testers} with camera</td></tr>`).join("");
+  return `<div style="font-family:Georgia,serif;max-width:560px;color:#1a1a1a">
+<h2 style="margin:0 0 4px">Flinch report: ${esc(r.product)}</h2>
+<p style="margin:0 0 12px;color:#666">Approved by ${esc(r.approver)}. ${r.testers?.completed ?? 0} tester${r.testers?.completed === 1 ? "" : "s"} completed.</p>
+<h1 style="margin:0 0 12px">Run ${esc(r.formatName)}.</h1>
+${r.source === "transferred_by_hand" ? "<p><b>Transferred by hand from the Oasis room.</b></p>" : "<p>Recommendation read from the Oasis research room through the API.</p>"}
+${r.changes.length ? `<h3 style="margin:14px 0 4px">Changes to make</h3><ul>${r.changes.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>` : ""}
+<h3 style="margin:14px 0 4px">Format scores (experimental)</h3>
+<table style="border-collapse:collapse;font-size:14px">${rows}</table>
+${r.uncertain ? `<p><b>Still uncertain:</b> ${esc(r.uncertain)}</p>` : ""}
+${r.links.length ? `<h3 style="margin:14px 0 4px">Research the teammates cited</h3><ul>${r.links.map((l) => `<li><a href="${esc(l)}">${esc(l)}</a></li>`).join("")}</ul>` : ""}
+<p><a href="${esc(r.url)}">Open the dashboard</a></p>
+<p style="color:#666;font-size:13px">Experimental. The Neuro-Engagement Score is a simple starting formula from camera signals (looking at the screen, facial movement, steady head). It is not a validated measure, it does not read the brain, and it is not proven to raise sales. Small sample.</p>
+</div>`;
+}
