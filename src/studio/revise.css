@@ -1,0 +1,9 @@
+/* Apply the approved changes: the step that writes a new version of the recommended format.
+   Its own file, not an addition to research.css, so merging this cannot touch that stylesheet. */
+.rr-revise { margin-top: 1rem; }
+.rr-revise .rr-shots { margin: .5rem 0 0; padding-left: 1.2rem; }
+.rr-revise .rr-shots li { margin: .25rem 0; }
+.rr-revise .rr-shot-line { font-weight: 600; }
+.rr-revise .rr-shot-asset { opacity: .65; margin-left: .5rem; font-size: .85em; }
+.rr-revise .rr-applied { margin: .35rem 0 0; padding-left: 1.2rem; font-size: .9em; opacity: .85; }
+.rr-revise .rr-rejected { margin-top: .5rem; font-size: .9em; opacity: .75; }

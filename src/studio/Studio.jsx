@@ -6,6 +6,7 @@ import Brief from "./Brief.jsx";
 import Room from "./Room.jsx";
 import Dashboard from "./Dashboard.jsx";
 import About from "./About.jsx";
+import ReviseFormat from "./ReviseFormat.jsx";
 
 const ico = (d) => <svg className="navico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
 const ICONS = {
@@ -31,8 +32,10 @@ function Inner({ user }) {
     try {
       const [briefs, formats] = await Promise.all([db.Brief.filter({ id: briefId }), db.Format.filter({ briefId })]);
       if (!briefs[0]) return setError("This brief doesn't exist, or you don't have access to it.");
-      const latest = Math.max(0, ...formats.map((f) => Number(f.version) || 0));
-      setData({ brief: briefs[0], formats: formats.filter((f) => (Number(f.version) || 0) === latest) });
+      // Newest version of each format: a revision replaces only the format it rewrites.
+      const newest = new Map();
+      for (const f of formats) { const cur = newest.get(f.key); if (!cur || (Number(f.version) || 0) > (Number(cur.version) || 0)) newest.set(f.key, f); }
+      setData({ brief: briefs[0], formats: [...newest.values()] });
       setError("");
     } catch (e) {
       setError(errorText(e));
@@ -92,7 +95,7 @@ function Inner({ user }) {
       <main className="main">
         {error ? <div className="error" role="alert">{error}</div> : null}
         {tab === "brief" && <Brief {...props} />}
-        {tab === "dashboard" && <Dashboard {...props} />}
+        {tab === "dashboard" && <><Dashboard {...props} /><ReviseFormat brief={props.brief} /></>}
         {tab === "room" && <Room {...props} />}
         {tab === "about" && <About />}
         {!TABS.some(([id]) => id === tab) && <div className="error">No such page.</div>}

@@ -2,6 +2,7 @@
 // Public (tester's phone). One session per tester id per brief; the same random format order comes back on refresh.
 import { createClientFromRequest } from "npm:@base44/sdk";
 import { byId, isId, json, readBody, where, type Rec } from "../../shared/http.ts";
+import { latestPerKey } from "../../shared/study.ts";
 
 Deno.serve(async (req: Request) => {
   try {
@@ -14,8 +15,7 @@ Deno.serve(async (req: Request) => {
     if (brief.status !== "testing") return json({ error: "this test is not open to testers" }, 409);
 
     const all = await where(db.Format, { briefId: brief.id });
-    const latest = Math.max(0, ...all.map((f) => Number(f.version) || 0));
-    const formats = all.filter((f) => (Number(f.version) || 0) === latest);
+    const formats = latestPerKey(all);
     if (formats.length === 0) return json({ error: "this test has no formats yet" }, 409);
 
     let session: Rec | undefined = (await where(db.Session, { briefId: brief.id })).find((s) => s.testerId === body.testerId);
