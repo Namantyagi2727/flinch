@@ -56,7 +56,15 @@ Deno.serve(async (req: Request) => {
       links = [...new Set([...strings(j?.links), ...run.flatMap((m) => urlsIn(messageText(m)))])];
     }
     const norm = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "");
-    const format = data.formats.find((f) => norm(f.name) === norm(formatName)) ?? data.formats.find((f) => formatName && norm(text).includes(norm(f.name)) && norm(formatName).includes(norm(f.name)));
+    let format = data.formats.find((f) => norm(f.name) === norm(formatName)) ?? data.formats.find((f) => formatName && norm(text).includes(norm(f.name)) && norm(formatName).includes(norm(f.name)));
+    if (!format) {
+      // No structured "format" field: read the prose. Take the format named right after "run" or "recommend";
+      // failing that, accept the text only if it names exactly one of this brief's formats.
+      const plain = text.toLowerCase().replace(/[^a-z]+/g, " ");
+      const names = data.formats.map((f) => ({ f, n: f.name.toLowerCase().replace(/[^a-z]+/g, " ").trim() }));
+      const cue = plain.match(/\b(?:run|recommend(?:ed|ing|ation is|s)?)\b(.{0,60})/);
+      format = (cue && names.find((x) => cue[1].includes(x.n))?.f) || (names.filter((x) => plain.includes(x.n)).length === 1 ? names.find((x) => plain.includes(x.n))!.f : undefined);
+    }
     if (!format) return json({ error: `The recommendation doesn't name one of this brief's formats (${data.formats.map((f) => f.name).join(", ")}).` }, 400);
 
     const now = new Date().toISOString();
