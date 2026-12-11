@@ -2,7 +2,7 @@
 // applies them and writes a new version of that format. Until this existed the approved changes
 // were only words in a record - the formats never changed. Nothing here renders video: a format is
 // a shot list, and a revision is a new shot list that the sequence player can play immediately.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { call } from "../api.js";
 import "./research.css";
 import "./revise.css";
@@ -11,8 +11,30 @@ export default function ReviseFormat({ brief, onRevised }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
+  const [rec, setRec] = useState(null);
 
-  const approved = brief?.recommendation?.status === "approved" || brief?.status === "approved";
+  // The approval lives on the Recommendation, so read it there. This used to key off the Brief's
+  // status instead, which was wrong twice over: a brief reopened for more testers is back to
+  // "testing", so a real approval left this button dead, and the only way to light it up was to
+  // close the test and stop the QR code. The same engagement call the dashboard makes carries the
+  // newest recommendation, so asking for it costs nothing new.
+  useEffect(() => {
+    let stop = false;
+    const read = async () => {
+      try {
+        const d = await call("engagement", { briefId: brief.id });
+        if (!stop) setRec(d.recommendation ?? null);
+      } catch {
+        /* the dashboard above shows the reason; the button simply stays off */
+      }
+    };
+    read();
+    const timer = setInterval(read, 5000);
+    return () => { stop = true; clearInterval(timer); };
+  }, [brief.id]);
+
+  const changes = rec?.status === "approved" ? (rec.proposedChanges || []) : [];
+  const approved = changes.length > 0;
 
   const run = async () => {
     setBusy(true);
@@ -39,8 +61,19 @@ export default function ReviseFormat({ brief, onRevised }) {
 
       {!approved && (
         <p className="rr-empty">
-          Nothing to apply yet. A person approves the Scorer's recommendation above first.
+          {rec?.status === "approved"
+            ? `The approved recommendation names ${rec.formatName || "a format"} but proposes no changes to it, so there is nothing to rewrite. The Scorer lists the changes it wants in its recommendation; ask it again for one that carries them.`
+            : "Nothing to apply yet. A person approves the Scorer's recommendation above first."}
         </p>
+      )}
+
+      {approved && (
+        <>
+          <h4>What will be applied to {rec.formatName}</h4>
+          <ul className="rr-applied">
+            {changes.map((c, i) => <li key={i}>{c}</li>)}
+          </ul>
+        </>
       )}
 
       <button className="rr-btn" onClick={run} disabled={busy || !approved}>

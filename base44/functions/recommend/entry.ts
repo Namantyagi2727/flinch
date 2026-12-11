@@ -75,7 +75,11 @@ Deno.serve(async (req: Request) => {
       approver: user.name,
       approvedAt: now,
     });
-    if (body.approve) await db.Brief.update(brief.id, { status: "approved" });
+    // The approval lives on the Recommendation, and that is where reviseFormat and the dashboard read it.
+    // This used to also set the Brief's status to "approved", which quietly STOPPED THE QR CODE: testerStart
+    // refuses anyone unless the brief's status is "testing", so approving a recommendation shut recruitment
+    // off mid-test and a judge scanning the code got nothing. Recruitment is the person's switch, opened and
+    // closed on the brief page ("testing" / "reviewed"); a decision about the creative must not touch it.
 
     // Email the report to the person who approved (Base44 SendEmail). Never to testers.
     let emailedTo = "";
