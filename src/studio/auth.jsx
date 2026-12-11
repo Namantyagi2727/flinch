@@ -26,9 +26,9 @@ export function StudioGate({ children }) {
       <div className="studio">
         <header className="masthead"><span className="logo">Flinch<span>.</span></span></header>
         <div className="card" style={{ maxWidth: "32rem", marginTop: "2rem" }}>
-          <h2>The studio is for the creative team</h2>
+          <h2>The studio is for the brand team</h2>
           <p style={{ margin: "0.6rem 0 1rem" }}>
-            Briefs, sealed predictions and viewer answers sit behind a sign-in. Viewers never need one: they use the link or QR code for their study.
+            Briefs, generated formats and reaction data sit behind a sign-in. Testers never need one: they use the link or QR code for their brief.
           </p>
           <button className="btn hot" onClick={() => base44.auth.redirectToLogin(window.location.href)}>Sign in to the studio</button>
         </div>
