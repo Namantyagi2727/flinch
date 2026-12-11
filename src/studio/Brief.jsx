@@ -121,12 +121,12 @@ export default function Brief({ brief, formats, reload }) {
           <section className="bf-col">
             <h2 className="bf-h">Product and brand rules</h2>
             <label className="field"><span>Product name</span><input type="text" value={f.product} onChange={set("product")} /></label>
-            <label className="field"><span>One-line benefit</span><input type="text" value={f.benefit} onChange={set("benefit")} placeholder="Opens with one hand" /></label>
-            <label className="field"><span>Audience</span><input type="text" value={f.audience} onChange={set("audience")} placeholder="Commuters who carry too much" /></label>
-            <label className="field"><span>Call to action</span><input type="text" value={f.cta} onChange={set("cta")} placeholder="Try it today" /></label>
+            <label className="field"><span>One-line benefit</span><input type="text" value={f.benefit} onChange={set("benefit")} placeholder="What it does for the buyer, in one line" /></label>
+            <label className="field"><span>Audience</span><input type="text" value={f.audience} onChange={set("audience")} placeholder="Who the ad is for" /></label>
+            <label className="field"><span>Call to action</span><input type="text" value={f.cta} onChange={set("cta")} placeholder="Two or three words" /></label>
             <label className="field">
               <span>Brand rules (one per line; put banned words in "double quotes")</span>
-              <textarea style={{ minHeight: "9rem" }} value={f.brandRules} onChange={set("brandRules")} placeholder={'Never say "best" or "guaranteed"\nOnly claim the one-handed open\nNo comparisons to other brands'} />
+              <textarea style={{ minHeight: "9rem" }} value={f.brandRules} onChange={set("brandRules")} placeholder={'One rule per line. Put banned words in double quotes.'} />
             </label>
             <details className="bf-adv">
               <summary>Advanced: Oasis room</summary>
