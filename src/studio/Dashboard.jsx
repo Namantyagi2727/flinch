@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { base44, call } from "../api.js";
 import { aboutMoment, prose, roleOf, ROLE_NAMES } from "./roomUtil.js";
 import "./dashboard.css";
@@ -11,6 +11,16 @@ const fmt1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : "–");
 const signed = (v) => (v == null ? "–" : `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v).toFixed(1)}`);
 const isVideo = (shot) => /video/i.test(shot?.assetKind || "") || /\.(mp4|webm|mov)(\?|$)/i.test(shot?.assetUrl || "");
 const pointId = (formatId, second) => `al-pt-${formatId}-${second}`;
+// Link text is the site plus a short path hint; the full URL stays in href and title.
+const linkLabel = (u) => {
+  try {
+    const url = new URL(u);
+    const host = url.hostname.replace(/^www\./, "");
+    const seg = url.pathname.split("/").filter(Boolean)[0] || "";
+    return { host, hint: seg ? `/${seg.length > 22 ? `${seg.slice(0, 22)}…` : seg}${url.pathname.split("/").filter(Boolean).length > 1 ? "/…" : ""}` : "" };
+  } catch { return { host: u, hint: "" }; }
+};
+const EvLink = ({ u }) => { const { host, hint } = linkLabel(u); return <a href={u} title={u} target="_blank" rel="noreferrer">{host}{hint ? <span className="al-linkhint">{hint}</span> : null}</a>; };
 
 export default function Dashboard({ brief }) {
   const [data, setData] = useState(null);
@@ -24,6 +34,18 @@ export default function Dashboard({ brief }) {
   const [realtime, setRealtime] = useState(false); // true once a Base44 realtime event has arrived
   const [wrap, setWrap] = useState(null);
   const [width, setWidth] = useState(720);
+  const preselected = useRef(false); // the largest flinch moment is preselected once, on the first data load only
+
+  useEffect(() => {
+    if (!data || preselected.current) return;
+    preselected.current = true;
+    let best = null;
+    for (const f of data.formats || []) for (const m of f.moments || []) {
+      const size = Math.abs(Number(m.size));
+      if (Number.isFinite(size) && (!best || size > best.size)) best = { formatId: f.formatId, second: m.second, size };
+    }
+    if (best) setPicked((p) => p || { formatId: best.formatId, second: best.second });
+  }, [data]);
 
   useEffect(() => {
     let stop = false;
@@ -124,7 +146,7 @@ export default function Dashboard({ brief }) {
 
   const exportCsv = () => {
     const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
-    const rows = [["format", "key", "second", "neuro_engagement_score", "change_from_previous_second", "away_share", "testers_with_camera", "flinch_moment"]];
+    const rows = [["format", "key", "second", "audience_attention_score", "change_from_previous_second", "away_share", "testers_with_camera", "flinch_moment"]];
     for (const f of byKey) for (const p of f.perSecond) {
       const d = deltaOf(f, p.second);
       const m = f.moments.find((mm) => mm.second === p.second);
@@ -137,13 +159,20 @@ export default function Dashboard({ brief }) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  const resetView = () => { setHidden({}); setPicked(null); setHover(null); setLegendHover(null); };
+  const isolate = (formatId) => { setHidden(Object.fromEntries(byKey.filter((f) => f.formatId !== formatId).map((f) => [f.formatId, true]))); setLegendHover(null); };
+  const viewChanged = Boolean(picked) || Object.values(hidden).some(Boolean);
+  const recApproved = rec?.status === "approved";
+  const recWhen = rec?.approvedAt ? new Date(rec.approvedAt).toLocaleString() : "";
+  const leaderIsRec = Boolean(leader && rec && String(rec.formatName || "").trim().toLowerCase() === leader.name.trim().toLowerCase());
+
   const hoverFormat = hover && visible.find((f) => f.formatId === hover.formatId);
   const hoverPoint = hoverFormat && pointOf(hoverFormat, hover.second);
   const hoverMoment = hoverFormat?.moments.find((m) => m.second === hover.second);
 
   const recommendation = (
-    <section className={`al-panel al-rec ${rec?.status === "approved" ? "is-approved" : ""}`} aria-label="Recommendation">
-      <p className="al-eyebrow">Recommendation</p>
+    <section className={`al-panel al-rec ${!rec ? "" : recApproved ? "is-approved" : "is-rejected"}`} aria-label={!rec ? "Recommendation" : recApproved ? "Human-approved recommendation" : "Rejected recommendation"}>
+      <p className="al-eyebrow">{!rec ? "Recommendation" : recApproved ? "Human-approved recommendation" : "Rejected recommendation"}</p>
       {!rec ? (
         <>
           <p className="al-empty-title">No recommendation yet.</p>
@@ -151,16 +180,20 @@ export default function Dashboard({ brief }) {
         </>
       ) : (
         <>
-          <h2 className="al-rec-title">Run {rec.formatName}.</h2>
+          {recApproved
+            ? <h2 className="al-rec-title">Run {rec.formatName}.</h2>
+            : <h2 className="al-rec-title">Rejected: the room recommended {rec.formatName}</h2>}
           <p className="al-rec-meta">
-            <span className={`tag ${rec.status === "approved" ? "ok" : "hot"}`}>{rec.status === "approved" ? "Approved" : "Rejected"} by {rec.approver}</span>{" "}
-            <span className="note">{new Date(rec.approvedAt).toLocaleString()}</span>
+            <span className={`tag ${recApproved ? "ok" : "muted"}`}>{recApproved ? "Approved" : "Rejected"}{rec.approver ? ` by ${rec.approver}` : ""}</span>{" "}
+            {recWhen ? <span className="note">{recWhen}</span> : null}
           </p>
+          {!recApproved ? <p className="note">A person rejected this. It is not an instruction to run the format.</p> : null}
+          {leader ? <p className="al-rec-data"><span className="al-k">Highest observed score</span><span>{leader.name} · {fmt1(leader.score)}</span>{recApproved && !leaderIsRec ? <span className="note">The approved format is not the highest observed score. The score is data; the approval is a person's decision.</span> : null}</p> : null}
           {rec.source === "transferred_by_hand" ? <p className="tag byhand" style={{ margin: "0.3rem 0" }}>Transferred by hand from the Oasis room</p> : <p className="note">Read from the Oasis room through the API.</p>}
           {rec.reportEmailedTo ? <p className="note">Report emailed to {rec.reportEmailedTo} (Base44 email).</p> : rec.reportEmailError ? <p className="note">The report email was not sent: {rec.reportEmailError}</p> : null}
           {(rec.proposedChanges || []).length ? <><h3 className="al-sub">Changes to make</h3><ul className="al-list">{rec.proposedChanges.map((c, i) => <li key={i}>{c}</li>)}</ul></> : null}
           {rec.uncertain ? <p className="note"><b>Still uncertain:</b> {rec.uncertain}</p> : null}
-          {(rec.links || []).length ? <><h3 className="al-sub">Evidence cited</h3><ul className="al-links">{rec.links.map((u) => <li key={u}><a href={u} target="_blank" rel="noreferrer">{u}</a></li>)}</ul></> : null}
+          {(rec.links || []).length ? <><h3 className="al-sub">Evidence cited</h3><ul className="al-links">{rec.links.map((u) => <li key={u}><EvLink u={u} /></li>)}</ul></> : null}
           <details className="al-details"><summary className="note">The Scorer's full message</summary><p className="al-pre">{prose(rec.text)}</p></details>
         </>
       )}
@@ -178,7 +211,7 @@ export default function Dashboard({ brief }) {
     const saidLinks = [...new Set(said.flatMap((m) => m.links || []))];
     const hasCam = pickedFormat.testers > 0 && p;
     return (
-      <section className="al-panel al-inspector" aria-label="Moment inspector" aria-live="polite" style={{ borderTopColor: color(pickedFormat.formatId) }}>
+      <section className="al-panel al-inspector" aria-label="Moment inspector" aria-live="polite">
         <div className="al-insp-head">
           <p className="al-eyebrow">{moment ? "Flinch moment" : "Moment inspector"}</p>
           <button className="btn ghost small" onClick={() => setPicked(null)}>Close</button>
@@ -230,7 +263,7 @@ export default function Dashboard({ brief }) {
         {roomNote ? <p className="note">The room can't be read right now: {roomNote}</p> : null}
         {!roomNote && said.length === 0 ? <p className="note">No research findings for this moment yet. The teammates haven't discussed it; send the table from the Research room page.</p> : null}
         {said.map((m) => <div className="al-msg" key={m.id}><span className="al-who">{ROLE_NAMES[roleOf(m)]}</span><div className="al-text">{prose(m.text).slice(0, 700) || "(structured block only)"}</div></div>)}
-        {saidLinks.length ? <><h3 className="al-sub">Evidence links</h3><ul className="al-links">{saidLinks.map((u) => <li key={u}><a href={u} target="_blank" rel="noreferrer">{u}</a></li>)}</ul></> : null}
+        {saidLinks.length ? <><h3 className="al-sub">Evidence links</h3><ul className="al-links">{saidLinks.map((u) => <li key={u}><EvLink u={u} /></li>)}</ul></> : null}
       </section>
     );
   })() : null;
@@ -254,18 +287,21 @@ export default function Dashboard({ brief }) {
       <dl className="al-strip">
         <div><dt>Testers completed</dt><dd>{data.testers.completed}</dd></div>
         <div><dt>With camera signals</dt><dd>{data.testers.withCamera}</dd></div>
-        <div><dt>Leading measured format</dt><dd className="al-strip-text">{leader ? <><i className="al-dot" style={{ background: color(leader.formatId) }} />{leader.name} <span className="al-strip-sub">{fmt1(leader.score)}</span></> : <span className="al-muted">No camera data yet</span>}</dd></div>
+        <div><dt>Highest observed score</dt><dd className="al-strip-text">{leader ? <><i className="al-dot" style={{ background: color(leader.formatId) }} />{leader.name} <span className="al-strip-sub">{fmt1(leader.score)}</span></> : <span className="al-muted">No camera data yet</span>}</dd></div>
         <div><dt>Flinch moments</dt><dd>{momentCount}</dd></div>
       </dl>
       {data.testers.completed > 0 && data.testers.completed < 10 ? <p className="warnmsg">Small sample: {data.testers.completed} tester{data.testers.completed === 1 ? "" : "s"}. Treat the ranking as a signal, not a result.</p> : null}
 
       <div className="al-main">
-        <section className="al-panel al-chartpanel" aria-label="Neuro-Engagement Score per second">
+        <section className="al-panel al-chartpanel" aria-label="Audience Attention Score per second">
           <div className="al-chart-head">
-            <h2 className="al-h2">Neuro-Engagement Score, per second</h2>
-            <button className="btn ghost small" onClick={exportCsv} disabled={!formats.length}>Export CSV</button>
+            <h2 className="al-h2">Audience Attention Score, per second</h2>
+            <div className="al-chart-actions">
+              <button className="btn ghost small" onClick={resetView} disabled={!viewChanged} title="Show all formats and clear the selection">Reset view</button>
+              <button className="btn ghost small" onClick={exportCsv} disabled={!formats.length}>Export CSV</button>
+            </div>
           </div>
-          <p className="note al-chart-note">An engagement score from camera signals (looking at the screen, facial movement, steady head), 0 to 100, averaged across testers. It reads the camera, not the brain. A simple starting formula, not a validated measure. Ringed points are flinch moments; click any point.</p>
+          <p className="note al-chart-note">From camera signals (looking at the screen, facial movement, steady head), 0 to 100, averaged across testers. It reads the camera, not the brain. A simple starting formula, not a validated measure. Ringed points are flinch moments; click any point.</p>
           {formats.length === 0 ? <div className="warnmsg">No formats yet. Generate them on the Brief page.</div> : null}
           {formats.length > 0 && !anyCamera ? <div className="warnmsg">No camera signals yet. {data.testers.started ? "Testers so far watched without a camera, so only watch time is counted." : "Open the test and share the tester link."}</div> : null}
 
@@ -273,20 +309,25 @@ export default function Dashboard({ brief }) {
             {byKey.map((f) => {
               const off = !!hidden[f.formatId];
               return (
-                <button key={f.formatId} className={`al-toggle ${off ? "is-off" : ""}`} aria-pressed={!off} title={off ? "Show on chart" : "Hide from chart"}
+                <span key={f.formatId} className="al-legend-item">
+                <button className={`al-toggle ${off ? "is-off" : ""}`} aria-pressed={!off} title={off ? "Show on chart" : "Hide from chart. Double-click to show only this format."}
+                  onDoubleClick={() => isolate(f.formatId)}
                   onClick={() => setHidden((h) => ({ ...h, [f.formatId]: !h[f.formatId] }))}
                   onMouseEnter={() => !off && setLegendHover(f.formatId)} onMouseLeave={() => setLegendHover(null)} onFocus={() => !off && setLegendHover(f.formatId)} onBlur={() => setLegendHover(null)}>
                   <i className="al-swatch" style={{ background: off ? "transparent" : color(f.formatId), borderColor: color(f.formatId) }} />
                   {f.name} <span className="al-muted">({f.testers} tester{f.testers === 1 ? "" : "s"})</span>
                 </button>
+                {byKey.length > 1 ? <button className="al-only" onClick={() => isolate(f.formatId)} aria-label={`Show only ${f.name}`} title="Show only this format">Only</button> : null}
+                </span>
               );
             })}
           </div>
 
           <div className="al-chartwrap" ref={setWrap}>
-            <svg className="al-chart" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Neuro-Engagement Score at each measured second, 0 to 5, for each format. Use arrow keys on a point to move between seconds and formats."
+            <svg className="al-chart" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Audience Attention Score at each measured second, 0 to 5, for each format. Use arrow keys on a point to move between seconds and formats."
               onPointerMove={(e) => setHover(nearest(e))} onPointerDown={(e) => setHover(nearest(e))} onPointerLeave={(e) => e.pointerType === "mouse" && setHover(null)}
               onClick={(e) => { const n = nearest(e); if (n) setPicked(n); }}>
+              <rect className="al-shotband" x={x(2)} y={T} width={x(4) - x(2)} height={H - T - B} />
               {[0, 25, 50, 75, 100].map((v) => <g key={v}><line className="al-grid" x1={L} x2={W - R} y1={y(v)} y2={y(v)} /><text className="al-axis" x={L - 8} y={y(v) + 4} textAnchor="end">{v}</text></g>)}
               {SECONDS.map((s) => <text key={s} className={`al-axis ${crossSecond === s ? "is-on" : ""}`} x={x(s)} y={H - 12} textAnchor="middle">{s}s</text>)}
               {[2, 4].map((s) => <line key={s} className="al-shotline" x1={x(s)} x2={x(s)} y1={T - 14} y2={H - B} />)}
@@ -321,9 +362,10 @@ export default function Dashboard({ brief }) {
             {hoverPoint ? (() => {
               const d = deltaOf(hoverFormat, hover.second);
               const px = x(hover.second), py = y(hoverPoint.engagement);
-              const side = px < 110 ? "is-left" : px > W - 110 ? "is-right" : "";
+              const tipW = Math.min(230, W - 8); // fixed width, so the left edge can be clamped inside the chart
+              const left = Math.max(4, Math.min(W - tipW - 4, px - tipW / 2));
               return (
-                <div className={`al-tip ${side} ${py < 110 ? "is-below" : ""}`} style={{ left: px, top: py }} role="status">
+                <div className={`al-tip ${py < 140 ? "is-below" : ""}`} style={{ left, top: py, width: tipW }} role="status">
                   <span className="al-tip-name"><i className="al-dot" style={{ background: color(hoverFormat.formatId) }} />{hoverFormat.name}</span>
                   <span className="al-tip-row"><span>Second {hover.second} · Shot {Math.min(3, Math.floor(hover.second / 2) + 1)}</span><b>{fmt1(hoverPoint.engagement)}</b></span>
                   <span className="al-tip-row al-tip-sub"><span>vs previous second</span><span>{hover.second === 0 ? "first second" : signed(d)}</span></span>
@@ -332,7 +374,7 @@ export default function Dashboard({ brief }) {
               );
             })() : null}
           </div>
-          <p className="note">Points are the 6 measured seconds (0–5); the lines only join them. Dashed lines mark the shot changes at 2s and 4s. {anyCamera && visible.length === 0 ? "All formats are hidden; switch one on above." : ""}</p>
+          <p className="note">Points are the 6 measured seconds (0–5); the lines only join them. Shading and dashed lines mark the three shots (0–2s, 2–4s, 4s on). {anyCamera && visible.length === 0 ? "All formats are hidden; switch one on above." : ""}</p>
         </section>
 
         <aside className="al-side">{inspector || recommendation}</aside>
@@ -363,7 +405,6 @@ export default function Dashboard({ brief }) {
               </li>
             ))}
           </ol>
-          {data.testers.completed > 0 && data.testers.completed < 10 ? <p className="warnmsg">Small sample: {data.testers.completed} testers. Treat the ranking as a signal, not a result.</p> : null}
         </section>
         {inspector ? recommendation : null}
       </div>
@@ -371,7 +412,7 @@ export default function Dashboard({ brief }) {
       <section className="al-panel" aria-label="Evidence">
         <h2 className="al-h2">Evidence</h2>
         <p className="note">Research sources the teammates cited in the room. The links are theirs; read a source before quoting it.</p>
-        {links.length === 0 ? <p className="note" style={{ marginTop: "0.4rem" }}>{roomNote ? `The room can't be read right now: ${roomNote}` : "No sources cited yet."}</p> : <ul className="al-links">{links.map((u) => <li key={u}><a href={u} target="_blank" rel="noreferrer" className="mono">{u}</a></li>)}</ul>}
+        {links.length === 0 ? <p className="note" style={{ marginTop: "0.4rem" }}>{roomNote ? `The room can't be read right now: ${roomNote}` : "No sources cited yet."}</p> : <ul className="al-links">{links.map((u) => <li key={u}><EvLink u={u} /></li>)}</ul>}
       </section>
     </div>
   );

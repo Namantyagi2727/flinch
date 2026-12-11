@@ -211,9 +211,10 @@ label.field > span { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em;
 .wordmark span { color: var(--accent); }
 .descriptor { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.14em; color: var(--muted); margin-top: var(--space-2); }
 .sidenav { display: flex; flex-direction: column; gap: 2px; }
-.sidenav a { display: block; padding: 0.5rem 0.65rem; border-radius: var(--radius-sm); text-decoration: none; color: var(--muted); font-weight: 500; font-size: 0.92rem; border-left: 2px solid transparent; }
+.sidenav a { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.65rem; border-radius: var(--radius-sm); text-decoration: none; color: var(--muted); font-weight: 500; font-size: 0.92rem; }
+.sidenav .navico { flex: none; opacity: 0.85; }
 .sidenav a:hover { color: var(--ink); background: var(--surface-subtle); }
-.sidenav a.on { color: var(--ink); font-weight: 600; border-left-color: var(--accent); background: var(--surface-subtle); }
+.sidenav a.on { color: var(--ink); font-weight: 600; background: var(--surface-subtle); box-shadow: inset 0 0 0 1px var(--border); }
 .sidecampaign { border-top: 1px solid var(--border); padding-top: var(--space-4); }
 .sidecampaign .label, .sideacct .label { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.14em; color: var(--muted); }
 .sidecampaign .name { font-family: var(--font-display); font-size: 1.35rem; line-height: 1.15; margin: 4px 0 var(--space-2); overflow-wrap: anywhere; }
@@ -253,3 +254,9 @@ label.field > span { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em;
 .sectionlabel { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.14em; color: var(--muted); margin-top: var(--space-8); }
 .emptystate { margin-top: var(--space-8); padding: var(--space-8); border: 1px dashed var(--border); border-radius: var(--radius-lg); }
 .emptystate h2 { margin-bottom: var(--space-2); }
+
+/* polish */
+.campaigns a { align-items: center; }
+.campaigns .thumb { width: 44px; height: 44px; border-radius: 6px; object-fit: cover; background: var(--cinema); border: 1px solid var(--border); flex: none; }
+.campaigns .row { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
+.campaigns .row > div { min-width: 0; }

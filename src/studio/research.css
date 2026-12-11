@@ -55,3 +55,9 @@
 .rr-about ul{padding-left:18px}
 .rr-about .rr-h{text-transform:none;letter-spacing:0;font-family:var(--font-display,Georgia,serif);font-size:22px;font-weight:400;color:var(--ink,#171714)}
 @media(max-width:900px){.rr-pipe{grid-template-columns:1fr 1fr}.rr-stage{border-bottom:1px solid var(--border,#D9D6CE)}.rr-cols,.rr-two{grid-template-columns:1fr}}
+.rr-prose.is-clamped{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;line-clamp:6;overflow:hidden}
+.rr-more{background:none;border:0;border-bottom:1px solid var(--ink,#171714);padding:0;min-height:28px;font:inherit;font-size:13px;font-weight:600;color:var(--ink,#171714);cursor:pointer}
+.rr-more:hover{color:var(--accent-hover,#C93414);border-bottom-color:var(--accent-hover,#C93414)}
+.rr-more:focus-visible{outline:2px solid var(--accent,#E8421C);outline-offset:2px}
+.rr-linkhint{color:var(--muted,#77736C)}
+@media(pointer:coarse){.rr-more{min-height:44px}}

@@ -68,7 +68,7 @@ function SignIn({ onDone }) {
 
   return (
     <div className="studio">
-      <header className="masthead"><span className="logo">Flinch<span>.</span></span></header>
+      <header className="masthead"><span className="logo">flinch<span>.</span></span></header>
       <div className="card" style={{ maxWidth: "26rem", margin: "2rem auto 0" }}>
         <h2>The studio is for the brand team</h2>
         <p className="note" style={{ margin: "0.5rem 0 1rem" }}>
