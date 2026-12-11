@@ -64,7 +64,7 @@ export default function Tester() {
         finish();
         return;
       }
-      setSession(s);
+      setSession({ ...s, formats: s.formats.filter((f) => !(s.sent || []).includes(f.id)) });
       setStep("feed");
     } catch (e) {
       setError(/not open/i.test(e.message) ? "This test isn't open right now. Ask the team to open it, then try again." : /not found|not a valid record/i.test(e.message) ? "We couldn't find this test. Check the link or scan the code again." : e.message);
