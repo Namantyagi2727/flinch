@@ -88,6 +88,7 @@ npx base44@latest login
 npx base44@latest link            # or: link --create --name <name>
 npx base44@latest deploy          # entities, functions and the site
 npx base44@latest secrets set OASIS_API_KEY=...
+npx base44@latest secrets set VEED_API_KEY=...   # First-person format, generated with VEED
 npm test                          # backend unit tests
 ```
 

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { base44, db, errorText } from "../api.js";
+import VeedFirstPerson from "./VeedFirstPerson.jsx";
 
 // Brief: the question, the rules written before any answers, the shots, the competing cuts and the sealed predictions.
 
@@ -11,6 +12,7 @@ export default function Brief({ study, shots, cuts, predictions, reload }) {
       <StudyForm study={study} cuts={cuts} reload={reload} />
       <Shots study={study} shots={shots} reload={reload} />
       <Cuts study={study} shots={shots} cuts={cuts} reload={reload} />
+      <VeedFirstPerson cut={(cuts || []).find((c) => /first.?person/i.test(c.name || ""))} reload={reload} />
       <Predictions study={study} cuts={cuts} predictions={predictions} reload={reload} />
     </>
   );
