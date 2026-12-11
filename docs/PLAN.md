@@ -1,3 +1,5 @@
+> **SUPERSEDED.** This describes an earlier direction. The current build follows [SPEC-FINAL.md](SPEC-FINAL.md).
+
 # Flinch — event build plan
 
 Madison Avenue hackathon, 2026-12-11. Track 4 (The Creative Department). Submit by **16:00 ET**.

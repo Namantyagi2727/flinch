@@ -62,7 +62,7 @@ than asserted.
 
 ## Customer and revenue
 Customer: a company or agency deciding which ad format to run. Testers are a paid panel (phone only; phone plus smartwatch is designed, not built).
-Revenue model: **TO BE DECIDED BY NAMAN** — do not submit without this line.
+Revenue model (decided by Naman; a pricing hypothesis, not yet tested with customers): about **$1,500 per study** (four generated formats, a 50-person tester panel, the Oasis research report and recommendation), or **$4,000 a month** for an agency running up to four studies. Tester pay comes out of the study price.
 
 ## Numbers to fill in before submitting
 | Placeholder | Where it comes from |

@@ -1,3 +1,5 @@
+> **SUPERSEDED.** This describes an earlier direction. The current build follows [SPEC-FINAL.md](SPEC-FINAL.md).
+
 # Flinch — shared contract
 
 Owner: **Naman**. Announce any change on the OpenCrawl board (#naman-madison) before editing this file.
