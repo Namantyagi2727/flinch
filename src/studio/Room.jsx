@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { call } from "../api.js";
+import "./research.css";
 import { clock, prose, roleOf, ROLE_NAMES, ROLE_ORDER } from "./roomUtil.js";
 
 // Research room: a live window onto the Oasis room. Six AI teammates hand work to each other; a person approves.
@@ -13,6 +14,7 @@ export default function Room({ brief, formats, reload }) {
   const [text, setText] = useState("");
   const [mentions, setMentions] = useState([]);
   const [manual, setManual] = useState({ formatName: "", text: "", changes: "", links: "" });
+  const [decided, setDecided] = useState(null);
   const bottom = useRef(null);
   const count = useRef(0);
 
@@ -62,6 +64,7 @@ export default function Room({ brief, formats, reload }) {
     if (!approve && !window.confirm("Reject this recommendation?")) return;
     act(`${approve ? "approve" : "reject"}-${m.id}`, async () => {
       await call("recommend", { briefId: brief.id, approve, oasisMessageId: m.id });
+      setDecided({ id: m.id, approve, at: new Date().toISOString() });
       await reload();
     }, approve ? "Approved. The recommendation is on the dashboard and the room has been told." : "Rejected. The room has been told.");
   };
@@ -74,81 +77,124 @@ export default function Room({ brief, formats, reload }) {
     }, "Saved. It is labelled \"transferred by hand\" on the dashboard.");
   };
 
-  return (
-    <div className="grid2" style={{ gridTemplateColumns: "minmax(0, 2fr) minmax(270px, 1fr)", alignItems: "start" }}>
-      <div className="card">
-        <div className="spread">
-          <h2>Research room</h2>
-          <span className={`tag ${feedError ? "hot" : "ok"}`}>{feedError ? "Not connected" : "Live from Oasis"}</span>
-        </div>
-        <p className="note">Signal Analyst → Scene Reader → Researcher → Format Strategist → Brand Guard → Scorer → a person approves.</p>
-        {feedError ? <div className="error" role="alert">{feedError} Trying again every few seconds.</div> : null}
-        {messages === null && !feedError ? <p className="note">Connecting to the room…</p> : null}
-        {messages?.length === 0 ? <p className="note" style={{ margin: "0.8rem 0" }}>Nothing in the room for this brief yet. Send the engagement table to start the research.</p> : null}
-        <div style={{ marginTop: "1rem" }}>
-          {(messages || []).map((m) => {
-            const role = roleOf(m);
-            const isRec = role === "scorer" && !m.ack && (m.json?.type === "recommendation" || (m.text.length > 200 && /recommend/i.test(m.text)));
-            return (
-              <div className={`msg ${role || "human"}`} key={m.id}>
-                <span className="who">{role ? ROLE_NAMES[role] : m.from && !/^(human|user|api)$/i.test(m.from) ? m.from : "Flinch app / team"}</span>
-                <span className="when">{clock(m.createdAt)}</span>
-                <div className="text">{prose(m.text) || "(structured block only)"}</div>
-                {m.json ? <details><summary className="note" style={{ cursor: "pointer" }}>Structured block: {String(m.json.type || "data")}</summary><pre className="mono" style={{ whiteSpace: "pre-wrap" }}>{JSON.stringify(m.json, null, 2)}</pre></details> : null}
-                {(m.links || []).length && role ? <p className="note">Sources: {m.links.map((u) => <a key={u} href={u} target="_blank" rel="noreferrer" style={{ marginRight: 8 }}>{new URL(u).hostname}</a>)}</p> : null}
-                {isRec ? (
-                  <div className="block">
-                    <span className="tag ok">Recommendation{m.json?.format ? `: ${m.json.format}` : ""}</span>
-                    <div className="row" style={{ marginTop: "0.6rem" }}>
-                      <button className="btn hot small" disabled={Boolean(busy)} onClick={() => decide(m, true)}>{busy === `approve-${m.id}` ? "Approving…" : "Approve"}</button>
-                      <button className="btn ghost small" disabled={Boolean(busy)} onClick={() => decide(m, false)}>{busy === `reject-${m.id}` ? "Rejecting…" : "Reject"}</button>
-                    </div>
-                    <p className="note" style={{ marginTop: "0.4rem" }}>Nothing counts as the recommendation until a person approves it here.</p>
-                  </div>
-                ) : null}
-              </div>
-            );
-          })}
-          <div ref={bottom} />
-        </div>
-      </div>
+  const isRecMsg = (m) => roleOf(m) === "scorer" && !m.ack && (m.json?.type === "recommendation" || (m.text.length > 200 && /recommend/i.test(m.text)));
+  const recMsg = [...(messages || [])].reverse().find(isRecMsg);
+  const briefRec = brief?.recommendation && brief.recommendation.status ? brief.recommendation : null;
+  const decision = briefRec ? { approve: briefRec.status === "approved", who: briefRec.approver, at: briefRec.approvedAt } : decided && recMsg && decided.id === recMsg.id ? { approve: decided.approve, who: "", at: decided.at } : brief?.status === "approved" ? { approve: true, who: "", at: "" } : null;
+  const stageStatus = (r) => (spoken.has(r) ? "Answered" : working.has(r) ? "Acknowledged, working" : "Waiting");
+  const stageCls = (r) => (spoken.has(r) ? "done" : working.has(r) ? "work" : "wait");
+  const humanName = (m) => (m.from && !/^(human|user|api)$/i.test(m.from) ? m.from : "Flinch app / team");
+  const links = (m) => (m.links || []).map((u) => { try { return { u, host: new URL(u).hostname }; } catch { return null; } }).filter(Boolean);
+  const Sources = ({ m }) => (links(m).length ? <ul className="rr-sources">{links(m).map(({ u, host }) => <li key={u}><a href={u} target="_blank" rel="noreferrer">{host}</a></li>)}</ul> : null);
+  const Raw = ({ m }) => (
+    <details className="rr-raw">
+      <summary>{m.json ? `Structured block: ${String(m.json.type || "data")}` : "Full message"}</summary>
+      <pre className="mono">{m.json ? JSON.stringify(m.json, null, 2) : m.text}</pre>
+    </details>
+  );
+  const recJson = recMsg?.json || {};
+  const recChanges = Array.isArray(recJson.changes) ? recJson.changes : Array.isArray(recJson.proposed_changes) ? recJson.proposed_changes : [];
+  const recWhy = recJson.rationale || recJson.reason || recJson.why || "";
 
-      <div style={{ position: "sticky", top: "1rem" }}>
-        {actionError ? <div className="error" role="alert">{actionError}</div> : null}
-        {ok ? <div className="okmsg" role="status">{ok}</div> : null}
-        <div className="card">
-          <h3>1. Send the results to the room</h3>
-          <p className="note" style={{ margin: "0.3rem 0 0.6rem" }}>Posts engagement per second, flinch moments, scores and each format's shots, and hands it to the Signal Analyst.</p>
-          <button className="btn small" disabled={Boolean(busy)} onClick={() => act("table", () => call("roomPostEngagement", { briefId: brief.id }), "Engagement table sent. The Signal Analyst starts the chain.")}>{busy === "table" ? "Sending…" : "Send engagement table"}</button>
+  return (
+    <div className="rr">
+      <header className="rr-head">
+        <div>
+          <h2 className="rr-title">Research room</h2>
+          <p className="rr-sub">Six AI teammates in Oasis hand work to each other. A person approves.</p>
         </div>
-        <div className="card">
-          <h3>2. Keep the chain moving</h3>
-          <p className="note" style={{ margin: "0.3rem 0 0.6rem" }}>Teammates hand off to each other. If one doesn't pick up, hand it over yourself.</p>
-          <div className="row">
-            {ROLE_ORDER.map((r) => (
-              <button key={r} className={`btn small ${r === next ? "" : "ghost"}`} disabled={Boolean(busy)} onClick={() => act(`nudge-${r}`, () => call("roomSay", { briefId: brief.id, text: `${ROLE_NAMES[r]}, it's your turn. Work from the messages above and hand to the next teammate when you're done.`, mentions: [r] }), `Handed to ${ROLE_NAMES[r]}.`)}>
-                {busy === `nudge-${r}` ? "…" : `${spoken.has(r) ? "✓ " : working.has(r) ? "… " : ""}${ROLE_NAMES[r]}`}
-              </button>
-            ))}
-          </div>
+        <div className="rr-headact">
+          <span className={`rr-conn ${feedError ? "bad" : "good"}`}>{feedError ? "Not connected" : "Live from Oasis"}</span>
+          <button className="btn hot" disabled={Boolean(busy)} onClick={() => act("table", () => call("roomPostEngagement", { briefId: brief.id }), "Engagement table sent. The Signal Analyst starts the chain.")}>{busy === "table" ? "Sending…" : "Send engagement table"}</button>
         </div>
-        <form className="card" onSubmit={(e) => { e.preventDefault(); if (!text.trim()) return setActionError("Type a message first."); act("say", async () => { await call("roomSay", { briefId: brief.id, text: text.trim(), mentions }); setText(""); }, "Sent to the room."); }}>
-          <h3>Say something</h3>
-          <div className="row" style={{ margin: "0.5rem 0", gap: "0.3rem 0.8rem" }}>
-            {ROLE_ORDER.map((r) => <label key={r} className="row" style={{ gap: "0.25rem", fontSize: "0.85rem" }}><input type="checkbox" checked={mentions.includes(r)} onChange={(e) => setMentions(e.target.checked ? [...mentions, r] : mentions.filter((q) => q !== r))} />{ROLE_NAMES[r]}</label>)}
+      </header>
+      <p className="rr-hint">Posts engagement per second, flinch moments, scores and each format's shots, and hands it to the Signal Analyst.</p>
+      {actionError ? <div className="error" role="alert">{actionError}</div> : null}
+      {ok ? <div className="okmsg" role="status">{ok}</div> : null}
+      {feedError ? <div className="error" role="alert">{feedError} Trying again every few seconds.</div> : null}
+
+      <ol className="rr-pipe" aria-label="Research pipeline">
+        {ROLE_ORDER.map((r, i) => (
+          <li key={r} className={`rr-stage ${stageCls(r)} ${r === next ? "next" : ""}`}>
+            <span className="rr-num">{i + 1}</span>
+            <span className="rr-sname">{ROLE_NAMES[r]}</span>
+            <span className="rr-sstat">{stageStatus(r)}</span>
+            <button className="btn ghost small" disabled={Boolean(busy)} onClick={() => act(`nudge-${r}`, () => call("roomSay", { briefId: brief.id, text: `${ROLE_NAMES[r]}, it's your turn. Work from the messages above and hand to the next teammate when you're done.`, mentions: [r] }), `Handed to ${ROLE_NAMES[r]}.`)}>
+              {busy === `nudge-${r}` ? "Handing over…" : spoken.has(r) ? "Hand over again" : "Hand over"}
+            </button>
+          </li>
+        ))}
+        <li className={`rr-stage human ${decision ? (decision.approve ? "done" : "rej") : "wait"}`}>
+          <span className="rr-num">7</span>
+          <span className="rr-sname">Human approval</span>
+          <span className="rr-sstat">{decision ? (decision.approve ? `Approved${decision.who ? ` by ${decision.who}` : ""}` : `Rejected${decision.who ? ` by ${decision.who}` : ""}`) : "Pending"}</span>
+        </li>
+      </ol>
+
+      <div className="rr-cols">
+        <section className="rr-main">
+          <div className="rr-panel rr-rec" aria-live="polite">
+            <h3 className="rr-h">Recommendation for approval</h3>
+            {!recMsg ? <p className="rr-empty">No recommendation yet. The Scorer posts one after Brand Guard. Nothing counts until a person approves it here.</p> : (
+              <>
+                <p className="rr-recfmt"><span className="rr-label">Recommended format</span>{recJson.format || recJson.formatName || "See the Scorer's message"}</p>
+                <p className="rr-prose">{recWhy || prose(recMsg.text) || "(structured block only)"}</p>
+                {recChanges.length ? <><span className="rr-label">Proposed changes</span><ul className="rr-list">{recChanges.map((c, i) => <li key={i}>{typeof c === "string" ? c : JSON.stringify(c)}</li>)}</ul></> : null}
+                {links(recMsg).length ? <><span className="rr-label">Sources</span><Sources m={recMsg} /></> : null}
+                <Raw m={recMsg} />
+                {decision ? (
+                  <p className={`rr-decision ${decision.approve ? "ok" : "no"}`}>{decision.approve ? "Approved" : "Rejected"}{decision.who ? ` by ${decision.who}` : " by a person in this session"}{decision.at ? ` on ${new Date(decision.at).toLocaleString()}` : ""}.</p>
+                ) : (
+                  <div className="rr-actions">
+                    <button className="btn hot" disabled={Boolean(busy)} onClick={() => decide(recMsg, true)}>{busy === `approve-${recMsg.id}` ? "Approving…" : "Approve"}</button>
+                    <button className="btn ghost" disabled={Boolean(busy)} onClick={() => decide(recMsg, false)}>{busy === `reject-${recMsg.id}` ? "Rejecting…" : "Reject"}</button>
+                  </div>
+                )}
+              </>
+            )}
           </div>
-          <textarea value={text} maxLength={4000} onChange={(e) => setText(e.target.value)} placeholder="Researcher, what explains the drop at second 2 of Logo-first?" />
-          <button className="btn small" style={{ marginTop: "0.5rem" }} disabled={Boolean(busy)}>{busy === "say" ? "Sending…" : "Send to room"}</button>
-        </form>
-        <details className="card">
-          <summary style={{ cursor: "pointer", fontWeight: 600 }}>If the connection to Oasis is down</summary>
-          <p className="note" style={{ margin: "0.5rem 0" }}>Paste the Scorer's recommendation from the Oasis room. It is stored and shown as "transferred by hand".</p>
-          <label className="field"><span>Recommended format</span><select value={manual.formatName} onChange={(e) => setManual({ ...manual, formatName: e.target.value })}><option value="">Choose…</option>{formats.map((f) => <option key={f.id} value={f.name}>{f.name}</option>)}</select></label>
-          <label className="field"><span>Scorer's message</span><textarea value={manual.text} onChange={(e) => setManual({ ...manual, text: e.target.value })} /></label>
-          <label className="field"><span>Proposed changes (one per line)</span><textarea value={manual.changes} onChange={(e) => setManual({ ...manual, changes: e.target.value })} /></label>
-          <label className="field"><span>Research links (one per line)</span><textarea value={manual.links} onChange={(e) => setManual({ ...manual, links: e.target.value })} /></label>
-          <div className="row"><button type="button" className="btn hot small" disabled={Boolean(busy)} onClick={() => byHand(true)}>Approve</button><button type="button" className="btn ghost small" disabled={Boolean(busy)} onClick={() => byHand(false)}>Reject</button></div>
-        </details>
+
+          <h3 className="rr-h">Findings</h3>
+          {messages === null && !feedError ? <p className="rr-empty">Connecting to the room…</p> : null}
+          {messages?.length === 0 ? <p className="rr-empty">Nothing in the room for this brief yet. Send the engagement table to start the research.</p> : null}
+          <ol className="rr-feed">
+            {(messages || []).map((m) => {
+              const role = roleOf(m);
+              if (role && m.ack) return <li key={m.id} className="rr-ack"><span className="rr-who">{ROLE_NAMES[role]}</span> <span className="rr-when">{clock(m.createdAt)}</span> acknowledged: {prose(m.text) || "on it"}</li>;
+              return (
+                <li key={m.id} className={`rr-entry ${role ? "ai" : "person"}`}>
+                  <div className="rr-ehead"><span className="rr-who">{role ? ROLE_NAMES[role] : humanName(m)}</span><span className="rr-kind">{role ? "Teammate" : "Person"}</span><span className="rr-when">{clock(m.createdAt)}</span></div>
+                  <p className="rr-prose">{prose(m.text) || "(structured block only)"}</p>
+                  {role ? <Sources m={m} /> : null}
+                  {m.json ? <Raw m={m} /> : null}
+                </li>
+              );
+            })}
+          </ol>
+          <div ref={bottom} />
+        </section>
+
+        <aside className="rr-side">
+          <details className="rr-adv">
+            <summary>Advanced: say something to the room</summary>
+            <form onSubmit={(e) => { e.preventDefault(); if (!text.trim()) return setActionError("Type a message first."); act("say", async () => { await call("roomSay", { briefId: brief.id, text: text.trim(), mentions }); setText(""); }, "Sent to the room."); }}>
+              <div className="rr-checks">
+                {ROLE_ORDER.map((r) => <label key={r}><input type="checkbox" checked={mentions.includes(r)} onChange={(e) => setMentions(e.target.checked ? [...mentions, r] : mentions.filter((q) => q !== r))} />{ROLE_NAMES[r]}</label>)}
+              </div>
+              <textarea value={text} maxLength={4000} onChange={(e) => setText(e.target.value)} placeholder="Researcher, what explains the drop at second 2 of Logo-first?" />
+              <button className="btn small" style={{ marginTop: 8 }} disabled={Boolean(busy)}>{busy === "say" ? "Sending…" : "Send to room"}</button>
+            </form>
+          </details>
+          <details className="rr-adv">
+            <summary>Advanced: if the connection to Oasis is down</summary>
+            <p className="rr-hint">Paste the Scorer's recommendation from the Oasis room. It is stored and shown as "transferred by hand".</p>
+            <label className="field"><span>Recommended format</span><select value={manual.formatName} onChange={(e) => setManual({ ...manual, formatName: e.target.value })}><option value="">Choose…</option>{formats.map((f) => <option key={f.id} value={f.name}>{f.name}</option>)}</select></label>
+            <label className="field"><span>Scorer's message</span><textarea value={manual.text} onChange={(e) => setManual({ ...manual, text: e.target.value })} /></label>
+            <label className="field"><span>Proposed changes (one per line)</span><textarea value={manual.changes} onChange={(e) => setManual({ ...manual, changes: e.target.value })} /></label>
+            <label className="field"><span>Research links (one per line)</span><textarea value={manual.links} onChange={(e) => setManual({ ...manual, links: e.target.value })} /></label>
+            <div className="row"><button type="button" className="btn hot small" disabled={Boolean(busy)} onClick={() => byHand(true)}>Approve</button><button type="button" className="btn ghost small" disabled={Boolean(busy)} onClick={() => byHand(false)}>Reject</button></div>
+          </details>
+        </aside>
       </div>
     </div>
   );

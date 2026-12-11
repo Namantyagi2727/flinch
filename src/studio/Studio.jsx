@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, NavLink, useParams } from "react-router-dom";
-import { db, errorText } from "../api.js";
+import { base44, db, errorText } from "../api.js";
 import { StudioGate, userName } from "./auth.jsx";
 import Brief from "./Brief.jsx";
 import Room from "./Room.jsx";
@@ -38,27 +38,56 @@ function Inner({ user }) {
   if (!data) return <div className="studio"><p className="note">Loading the brief…</p></div>;
   const props = { ...data, user, reload };
 
+  const status = data.brief.status === "testing" ? "Open to testers" : data.brief.status || "draft";
+  const base = `/studio/${briefId}`;
+  const NAV = [["Campaigns", "/", true], ["Creative Brief", `${base}/brief`], ["Ad Formats", `${base}/brief`, false, "formats"], ["Audience Lab", `${base}/dashboard`], ["Research Room", `${base}/room`], ["About the score", `${base}/about`]];
+  const goFormats = (anchor) => (e) => {
+    if (!anchor) return;
+    setTimeout(() => document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth" }), 60);
+  };
+  const isOn = (label, to) => {
+    if (label === "Campaigns") return false;
+    if (label === "Ad Formats") return false;
+    return tab === to.split("/").pop();
+  };
+  const links = (cls) => NAV.map(([label, to, end, anchor]) => (
+    <NavLink key={label} to={to} end={end} onClick={goFormats(anchor)} className={isOn(label, to) ? "on" : ""}>{label}</NavLink>
+  ));
+
   return (
-    <div className="studio">
-      <header className="masthead">
-        <span>
-          <Link className="logo" to="/">Flinch<span>.</span></Link>
-          <span style={{ marginLeft: "0.9rem", fontFamily: "var(--serif)", fontSize: "1.15rem" }}>{data.brief.product}</span>
-        </span>
-        <span className="row">
-          <span className={`tag ${data.brief.status === "testing" ? "ok" : "muted"}`}>{data.brief.status === "testing" ? "Open to testers" : data.brief.status || "draft"}</span>
-          <span className="note">{userName(user)}</span>
-        </span>
+    <div className="shell">
+      <aside className="sidebar">
+        <div>
+          <Link className="wordmark" to="/">flinch<span>.</span></Link>
+          <div className="descriptor">Creative Intelligence</div>
+        </div>
+        <nav className="sidenav" aria-label="Studio">{links()}</nav>
+        <div className="sidecampaign">
+          <div className="label">Current campaign</div>
+          <div className="name">{data.brief.product}</div>
+          <span className={`tag ${data.brief.status === "testing" ? "ok" : "muted"}`}>{status}</span>
+        </div>
+        <div className="sideacct">
+          <div className="label">Signed in</div>
+          <div className="who">{userName(user)}</div>
+          <button className="btn ghost small" onClick={() => base44.auth.logout()}>Sign out</button>
+        </div>
+      </aside>
+      <header className="topbar">
+        <div className="bar1">
+          <Link className="wordmark" to="/">flinch<span>.</span></Link>
+          <span className="cur">{data.brief.product} · {status}</span>
+        </div>
+        <nav aria-label="Studio">{links()}</nav>
       </header>
-      {error ? <div className="error" role="alert">{error}</div> : null}
-      <nav className="tabs">
-        {TABS.map(([id, label]) => <NavLink key={id} to={`/studio/${briefId}/${id}`} className={({ isActive }) => (isActive ? "on" : "")}>{label}</NavLink>)}
-      </nav>
-      {tab === "brief" && <Brief {...props} />}
-      {tab === "dashboard" && <Dashboard {...props} />}
-      {tab === "room" && <Room {...props} />}
-      {tab === "about" && <About />}
-      {!TABS.some(([id]) => id === tab) && <div className="error">No such page.</div>}
+      <main className="main">
+        {error ? <div className="error" role="alert">{error}</div> : null}
+        {tab === "brief" && <Brief {...props} />}
+        {tab === "dashboard" && <Dashboard {...props} />}
+        {tab === "room" && <Room {...props} />}
+        {tab === "about" && <About />}
+        {!TABS.some(([id]) => id === tab) && <div className="error">No such page.</div>}
+      </main>
     </div>
   );
 }
