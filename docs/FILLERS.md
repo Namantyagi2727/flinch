@@ -14,8 +14,19 @@ never counted in any result.
 Licences as stated by each site: Coverr — "Free Commercial Rights", no attribution required.
 Pexels — "All photos and videos on Pexels are free to use", "Attribution is not required."
 
-Checked: 1 and 2 appear as `contentUrl` in the clip pages' JSON-LD. 3 appears URL-encoded in
-its page's "Edit in Canva" link and has not been downloaded, so confirm it loads before use.
+## Checked live, 13:35
+All three return real video to a browser. One trap:
+
+| # | Plain request, no browser headers | Browser-style request (UA + Range) |
+|---|---|---|
+| 1, 2 (Coverr) | **200 `text/html`, 0 bytes — a bot wall, not the video** | 206 `video/mp4` ✅ |
+| 3 (Pexels) | 200 `video/mp4`, 9.9 MB ✅ | ✅ |
+
+So the Coverr clips play fine in the viewer's `<video>` tag, because a browser sends a
+browser user agent and a range request. **Anything fetching them server-side — a Base44
+function, the render worker, a download script — gets HTML instead of video, with a 200
+status that looks like success.** If the feed ever starts dropping those two clips, this is
+why. Pexels has no such filter.
 
 ## Hot-linking vs self-hosting
 These URLs work as a stopgap so the feed is not empty. **For the demo they should be
