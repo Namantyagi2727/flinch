@@ -33,7 +33,14 @@ Deno.serve(async (req: Request) => {
       await db.Session.update(session.id, { tier, camera: body.camera === true });
     }
     const ordered = (session!.formatOrder as string[]).map((id) => formats.find((f) => f.id === id)!).map((f) => ({ id: f.id, name: f.name, shots: f.shots, cta: f.cta }));
-    return json({ sessionId: session!.id, completed: session!.completed === true, formats: ordered });
+    // A tester who refreshed mid-way resumes at the first format they haven't sent yet.
+    const sent = (await where(db.Signal, { sessionId: session!.id })).map((s) => String(s.formatId));
+    let completed = session!.completed === true;
+    if (!completed && ordered.every((f) => sent.includes(f.id))) {
+      await db.Session.update(session!.id, { completed: true });
+      completed = true;
+    }
+    return json({ sessionId: session!.id, completed, formats: ordered, sent });
   } catch (e) {
     return json({ error: `testerStart failed: ${(e as Error).message}` }, 500);
   }

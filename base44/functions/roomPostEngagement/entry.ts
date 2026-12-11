@@ -17,6 +17,7 @@ Deno.serve(async (req: Request) => {
     if (data.formats.every((f) => f.viewers === 0)) return json({ error: "No tester has watched yet, so there is nothing to send." }, 409);
 
     const lines: string[] = [`[brief:${brief.id}] ENGAGEMENT TABLE`];
+    lines.push(`This is a NEW study. Use only what is in this message and in replies tagged [brief:${brief.id}]. Products, lines and results from earlier studies or test runs in this room do not apply.`);
     lines.push(`Product: ${brief.product}. Benefit: ${brief.benefit}. Audience: ${brief.audience}.`);
     lines.push(`Brand rules: ${(brief.brandRules ?? []).join(" | ") || "none given"}`);
     lines.push(`Testers: ${data.testers.completed} completed, ${data.testers.withCamera} with camera signals. Engagement is 0-100 from camera signals (looking at screen, facial movement, steady head). Small sample.`);
