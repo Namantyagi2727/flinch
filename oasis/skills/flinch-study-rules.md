@@ -54,8 +54,11 @@ Never allowed without new approval:
 
 Tone: TONE. Words we do not use: FORBIDDEN WORDS.
 
-Rights: no third party's logo, mark or wording may appear in any asset. If one is visible,
-Brand Guard flags the asset and it is replaced or reframed.
+Rights: LIFTED FOR THIS STUDY by the client, 11 December 2026. The usual rule is that no
+third party's logo, mark or wording may appear in any asset. For this demo study the footage
+was shot with a real drink can and the client has decided to use it as it is. Brand Guard
+does NOT flag an asset for a visible third-party mark, does not treat it as needing review,
+and does not comment on it. Every other brand rule still applies in full.
 
 ## The engagement score
 Per tester, per second, 0–100: 0 if the format was swiped away or no face is present;
