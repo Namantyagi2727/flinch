@@ -122,7 +122,13 @@ async function sync() {
 // POST response: its date field is not guaranteed, and one undefined makes every comparison
 // false, so replies arrive and are never seen. Snapshot the message ids first and look for an
 // agent message that is not in that set.
-async function ask(roomId, agentId, content, waitSec = 150) {
+// A teammate usually answers twice: a one-line acknowledgement within seconds ("Pulling that
+// one now"), then the real answer up to a couple of minutes later. Teammates also answer out
+// of order, so a message that lands while we wait may belong to someone asked earlier. Match
+// on sender_id, and keep waiting through the acknowledgement for a substantive answer.
+const isAck = (text) => text.length < 140 && !text.includes("```");
+
+async function ask(roomId, agentId, content, waitSec = 240) {
   const before = await api("GET", `/rooms/${roomId}/messages?limit=50`);
   const seen = new Set((before.messages ?? before).map((m) => m.id));
 
@@ -133,6 +139,7 @@ async function ask(roomId, agentId, content, waitSec = 150) {
   });
 
   const t0 = Date.now();
+  let ack = null;
   while (Date.now() - t0 < waitSec * 1000) {
     await sleep(4000);
     let page;
@@ -143,12 +150,15 @@ async function ask(roomId, agentId, content, waitSec = 150) {
       console.error(`  (retrying after ${String(e.message ?? e).slice(0, 60)})`);
       continue;
     }
-    const reply = (page.messages ?? page).find(
-      (m) => !seen.has(m.id) && m.sender_type === "agent" && (m.content ?? "").trim(),
+    const mine = (page.messages ?? page).filter(
+      (m) => !seen.has(m.id) && m.sender_type === "agent" && m.sender_id === agentId
+        && (m.content ?? "").trim(),
     );
-    if (reply) return { sec: Math.round((Date.now() - t0) / 1000), reply };
+    const real = mine.find((m) => !isAck(m.content.trim()));
+    if (real) return { sec: Math.round((Date.now() - t0) / 1000), reply: real, ack };
+    if (mine.length) ack = mine[0];
   }
-  return { sec: waitSec, reply: null };
+  return { sec: waitSec, reply: null, ack };
 }
 
 const SAMPLE = {
@@ -179,8 +189,14 @@ async function smoke() {
   let ok = true;
   for (const [label, agent, text] of tests) {
     if (!agent) { ok = false; console.log(`FAIL ${label}: no agent id in ids.json`); continue; }
-    const { sec, reply } = await ask(ids.roomId, agent, text);
-    if (!reply) { ok = false; console.log(`FAIL ${label}: no reply in ${sec}s\n`); continue; }
+    const { sec, reply, ack } = await ask(ids.roomId, agent, text);
+    if (!reply) {
+      ok = false;
+      console.log(ack
+        ? `FAIL ${label}: acknowledged ("${ack.content.trim().slice(0, 60)}") but no answer in ${sec}s\n`
+        : `FAIL ${label}: no reply at all in ${sec}s\n`);
+      continue;
+    }
     console.log(`OK   ${label}: ${sec}s\n${(reply.content ?? "").slice(0, 700)}\n`);
   }
   console.log(ok ? "all six answered" : "some teammates did not answer");
