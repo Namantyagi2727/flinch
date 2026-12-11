@@ -16,3 +16,7 @@ dist/
 
 # Base44 local link (app id)
 base44/.app.jsonc
+
+# Raw footage drops; assets are uploaded to the studio, not committed
+WhatsApp*
+assets/raw/
