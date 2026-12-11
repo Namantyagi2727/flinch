@@ -7,6 +7,10 @@ CAPITALS are filled in from the real ad and the real study results.
 
 Presenter: TBD. Who plays the client when a judge approves the cut: TBD.
 
+The ad: a reusable water bottle whose lid opens with one hand, for an invented brand. The
+disputed edit is which opening ships — the person with their hands full, or the lid opening.
+Full rules, claims and locked elements: `oasis/skills/flinch-study-rules.md`.
+
 ## Before the room
 - [ ] One full study recorded end to end as a Loom (this is both the required demo video and the backup if phones or the network fail).
 - [ ] QR code to the viewer app on a slide, tested on two phones on venue wifi and on cellular.
@@ -35,10 +39,13 @@ would. Then tell us what you remember."
 Say nothing about the disagreement yet — telling viewers what the argument is tells them
 what to look for.
 
-**After they answer.** "You have answered, so now we can tell you what you were part of.
-CREATOR'S POSITION. CLIENT'S POSITION. Both were right about something, and neither knew
-what the audience had missed. This is our creative department. It lives in one Oasis room,
-and its first teammate is the Audience."
+**After they answer.** "You have answered, so now we can tell you what you were part of. Half
+of you saw an ad that opens on someone whose hands are too full to get a drink. The other
+half saw it open on a close-up of a lid flicking open with one thumb. The creator wanted the
+problem first — the bottle means nothing until you feel it. The client wanted the product
+first — you have two seconds, and they have to see what it does. Both were right about
+something, and neither knew what the audience had missed. This is our creative department.
+It lives in one Oasis room, and its first teammate is the Audience."
 
 **The team works.** "The Audience teammate does not edit. It reports. The director can
 challenge it, and it has to show the viewers' own words. The Editor then makes a third cut
