@@ -1,46 +1,56 @@
 # Flinch
 
-Flinch helps a creative team decide which version of an ad deserves the media budget, by bringing real viewers into the room where the ad is made.
+**Flinch makes the ad formats, watches real people watch them, and tells you which one to run and why.**
 
 Built at Madison Avenue: The Media and Advertising Hackathon (localhost:nyc + Plug and Play, NYC, 2026-12-11). Track 4: The Creative Department.
 
-- Built on **Base44** (app, database, backend functions, hosting)
-- **Oasis** is the core: the room where the Audience, Editor and Brand Guard teammates and the people settle which cut ships
+**Live app:** https://flinch-df48fc76.base44.app (the studio needs a Base44 sign-in; testers open a test's link or QR code with no login).
 
-**Live app:** https://flinch-df48fc76.base44.app (studio needs a Base44 sign-in; viewers open a study's link or QR code with no login).
+## What it does
+1. **Brief.** A company gives Flinch its product, one-line benefit, audience, brand rules, call to action, and 6 to 9 assets plus a logo.
+2. **Format Generator.** Flinch produces four 6-second hook formats (Logo-first, Problem-first, Product-in-use, First-person). Each is 3 shots of 2 seconds with one on-screen line per shot and the call to action on the last. An AI model picks the asset for each shot and writes the lines; a line that breaks a brand rule is rejected and rewritten before anyone sees it. Formats are structured data played by a sequence player. No video is generated.
+3. **Testers.** A tester opens the phone page, consents, and watches all four formats in random order. No questions.
+4. **Signals.** With permission, the front camera is read on the phone, once per second: face present, looking at the screen, blink, head motion, expression change, still watching. Only those numbers are sent. No video, image or name is stored or leaves the phone.
+5. **Score.** The backend turns signals into an engagement score per second per format and finds the flinch moments.
+6. **Research room.** The engagement table goes into an Oasis room where six AI teammates work in order: Signal Analyst, Scene Reader, Researcher, Format Strategist, Brand Guard, Scorer.
+7. **Approval.** A person approves or rejects the Scorer's recommendation in the room.
+8. **Dashboard.** Engagement per second for every format with flinch moments marked, format scores, the approved recommendation, and the research links behind it.
 
-## How one study runs
-1. **Brief.** The creative lead enters the question, the main measure and the recall rule (frozen once viewers start), uploads the approved shots, builds the two competing openings from them, and each side seals a private prediction.
-2. **Viewers.** A phone scans the QR code, gets one opening at random inside a short feed, and answers two unaided questions. The app records seconds watched, swipe time, replays and completion. A refresh returns the same cut.
-3. **Follow-up.** The viewer's answers go to the Audience teammate in a private Oasis room, which writes one neutral follow-up question for that viewer.
-4. **Room.** In the Oasis creative room, Audience reports findings with viewers' own words, people challenge them ("Why do you think that?"), the Editor proposes a third cut from the approved shots, and Brand Guard checks it.
-5. **Approval.** Nothing reaches viewers until a person approves the proposal. Approval is refused unless Brand Guard passed that exact proposal.
-6. **Retest.** Fresh viewers are split at random between the third cut and the original. Answers are scored blind (the scorer never sees which cut a viewer watched). Compare shows counts and 95% intervals per exact cut version, and says so when the cuts can't be separated.
-7. **Decision.** Predictions are unsealed next to the evidence, and the team records which cut ships, why, and who signed.
+## Who it is for
+A company or agency that can now make endless ad variations and cannot tell which ones hold attention. They are the customer. Testers are a paid panel, in two tiers: phone only, and phone plus smartwatch (the watch tier is designed, not built).
+
+## The score, and its limits
+Per tester, per second (0 to 100): 0 if the ad was swiped away or no face is in view; otherwise 50 if looking at the screen, plus up to 30 for expression change, plus up to 20 for a steady head. Per format per second: the average across testers. **Flinch moment:** the average moves 15 points or more from the previous second, or 30% or more of testers look away or swipe. **Format score:** average engagement over the 6 seconds times the share who watched to the end. On screen it is called the Neuro-Engagement Score.
+
+- It measures attention and facial response from the camera. It does not read the brain.
+- It is a simple starting formula. A small test cannot prove an ad will sell more.
+- The format library is a starting set written by the team, not a trained model.
+- No pulse or heart rate is measured today, and none is shown.
+- Anything moved between Oasis and the app by hand is stored and labelled "transferred by hand".
 
 ## Where Base44 does the work
-- Hosts the whole app: the viewer flow and the studio (`src/`, React, deployed with the Base44 CLI).
-- Database: 8 entities in `base44/entities` (Study, Shot, Cut, Prediction, ViewerSession, Finding, EditProposal, Decision), with row-level rules so the studio needs a sign-in and viewer sessions are reachable only through functions.
-- Auth for the studio; file storage for the shot uploads and the rendered third cut.
-- 15 backend functions in `base44/functions`: random sticky assignment (`assignCut`), behaviour and answers (`recordSession`, `saveFollowupAnswer`), blind scoring (`listAnswers`, `scoreSession`), statistics with intervals (`results`), the Oasis bridge (`oasisSendViewerAnswer`, `oasisGetFollowup`, `oasisPostSummary`, `oasisRoomFeed`, `oasisSay`), the approval gate (`approveProposal`, `buildThirdCut`) and the render queue (`pendingRenders`, `uploadRenderedCut`).
+- Hosts every screen: the studio and the tester page (`src/`, React, deployed with the Base44 CLI).
+- Database (`base44/entities`): Brief, Format, Session, Signal, Moment, Recommendation, with row-level rules so the studio needs a sign-in and tester sessions and signals are reachable only through functions.
+- Auth for the studio, file storage for the assets, and the AI model call that writes the formats.
+- Backend functions (`base44/functions`): `generateFormats` (generator with brand-rule rejection), `testerStart` and `testerSignals` (random order, numbers-only intake), `engagement` (score, flinch moments, format score; formula in `base44/shared/engagement.ts`, tested in `tests/engagement.test.ts`), and the Oasis bridge `roomPostEngagement`, `roomFeed`, `roomSay`, `recommend`.
 
 ## Where Oasis does the work
-- One creative room and one private follow-up room per study, with three teammates that have separate jobs and permissions: **Audience** (reads viewers, reports, cannot edit), **Editor** (proposes cuts, cannot send to viewers), **Brand Guard** (checks only).
-- Audience writes each viewer's personal follow-up question, live.
-- Audience's findings, the Editor's third-cut proposal and Brand Guard's verdict are posted in the room as structured messages; the studio's Room page is a live window onto that room, and people talk back through it.
-- Publishing a cut to viewers is ask-first: a person approves in the room window.
+- One room with six teammates and a human approver. The research and the recommendation happen there (`oasis/`: prompts, the brand-rules skill, setup script).
+- The Base44 backend posts the engagement table into the room through the Oasis API and hands it to the Signal Analyst; teammates hand off to each other; the studio's Research room page is a live window onto the room.
+- The Scorer's recommendation is read back from the room, and a person approves it. The dashboard shows the approver, the proposed changes and the sources the teammates cited.
+
+## Where the face tracking runs
+In the tester's browser: MediaPipe Face Landmarker (`src/tester/face.js`), with the model and runtime served from the app itself. Frames never leave the page.
 
 ## Run it yourself
 ```
 npm install
 npx base44@latest login
-npx base44@latest link            # or: link --create --name <name>
-npx base44@latest deploy          # entities, functions and the site
-npx base44@latest secrets set OASIS_API_KEY=... RENDER_TOKEN=...
-npm test                          # backend unit tests
+npx base44@latest link --create --name <name>
+npx base44@latest deploy
+npx base44@latest secrets set OASIS_API_KEY=...
+npm test
 ```
-The third cut is rendered to an MP4 by `tools/render/worker.mjs` on a laptop with ffmpeg (see `tools/render/README.md`).
-
-See [docs/PLAN.md](docs/PLAN.md) for the build plan and [docs/CONTRACT.md](docs/CONTRACT.md) for data shapes and Oasis message formats.
+Oasis setup: see `oasis/README.md`. The build spec is [docs/SPEC-FINAL.md](docs/SPEC-FINAL.md); `docs/PLAN.md` and `docs/CONTRACT.md` describe an earlier direction and are superseded.
 
 Team: Naman (@Namantyagi2727), Khyati (@khyatithapliyal).
