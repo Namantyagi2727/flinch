@@ -19,7 +19,13 @@ Deno.serve(async (req: Request) => {
       const from = m.sender_name ?? m.sender?.name ?? m.sender?.display_name ?? m.author?.name ?? m.author_name ?? m.sender_type ?? "";
       return { id: String(m.id ?? ""), from: String(from), role, senderType: String(m.sender_type ?? ""), text, createdAt: String(m.sent_at ?? m.created_at ?? ""), json: lastJsonBlock(text), links: urlsIn(text) };
     }).sort((a, b) => (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0));
-    return json({ messages });
+    // The room is shared across runs: show this brief's latest run only, from its newest engagement table onward.
+    const tag = `[brief:${brief.id}]`;
+    let start = -1;
+    messages.forEach((m, i) => { if (m.text.includes(tag) && m.text.includes("ENGAGEMENT TABLE")) start = i; });
+    const mine = start >= 0 ? messages.slice(start) : messages.filter((m) => m.text.includes(tag));
+    // A teammate first posts a short acknowledgement, then its real answer: mark the short ones.
+    return json({ messages: mine.map((m) => ({ ...m, ack: Boolean(m.role) && !m.json && m.text.length < 140 })), started: start >= 0 });
   } catch (e) {
     if (e instanceof OasisError) return json({ error: `Can't reach the Oasis room (${e.message}).` }, 502);
     return json({ error: `roomFeed failed: ${(e as Error).message}` }, 500);

@@ -12,9 +12,21 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const BASE = "https://api.joinoasis.com/api/v1";
-const KEY = process.env.OASIS_API_KEY;
+
+// The key comes from the environment, or from .env at the repo root (gitignored).
+// It is never printed, logged or written anywhere else.
+function keyFromEnvFile() {
+  const file = join(here, "..", ".env");
+  if (!existsSync(file)) return undefined;
+  for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
+    const m = /^\s*OASIS_API_KEY\s*=\s*(.*)\s*$/.exec(line);
+    if (m) return m[1].replace(/^['"]|['"]$/g, "").trim();
+  }
+  return undefined;
+}
+const KEY = process.env.OASIS_API_KEY || keyFromEnvFile();
 if (!KEY) {
-  console.error("Set OASIS_API_KEY in this shell first.");
+  console.error("No Oasis key. Put OASIS_API_KEY in .env at the repo root, or in this shell.");
   process.exit(1);
 }
 const IDS = join(here, "ids.json"); // room id and teammate UUIDs, not secret
@@ -106,26 +118,47 @@ async function sync() {
   }
 }
 
-// There is no "after" cursor on the messages endpoint, so a reply is found by re-reading the
-// newest page and looking for a teammate message later than the one we sent.
-async function ask(roomId, agentId, content, waitSec = 150) {
-  const sent = await api("POST", `/rooms/${roomId}/messages`, {
+// There is no "after" cursor on the messages endpoint. Do NOT compare timestamps against the
+// POST response: its date field is not guaranteed, and one undefined makes every comparison
+// false, so replies arrive and are never seen. Snapshot the message ids first and look for an
+// agent message that is not in that set.
+// A teammate usually answers twice: a one-line acknowledgement within seconds ("Pulling that
+// one now"), then the real answer up to a couple of minutes later. Teammates also answer out
+// of order, so a message that lands while we wait may belong to someone asked earlier. Match
+// on sender_id, and keep waiting through the acknowledgement for a substantive answer.
+const isAck = (text) => text.length < 140 && !text.includes("```");
+
+async function ask(roomId, agentId, content, waitSec = 240) {
+  const before = await api("GET", `/rooms/${roomId}/messages?limit=50`);
+  const seen = new Set((before.messages ?? before).map((m) => m.id));
+
+  await api("POST", `/rooms/${roomId}/messages`, {
     content,
     mentions: [agentId],
     idempotency_key: `flinch-${Date.now()}-${agentId.slice(0, 8)}`,
   });
+
   const t0 = Date.now();
+  let ack = null;
   while (Date.now() - t0 < waitSec * 1000) {
     await sleep(4000);
-    const page = await api("GET", `/rooms/${roomId}/messages?limit=25`);
-    const msgs = page.messages ?? page;
-    const reply = msgs.find(
-      (m) => m.id !== sent.id && new Date(m.sent_at) > new Date(sent.sent_at)
-        && m.sender_type !== "human" && (m.content ?? "").trim(),
+    let page;
+    try {
+      page = await api("GET", `/rooms/${roomId}/messages?limit=50`);
+    } catch (e) {
+      // The API returns the odd 502; a hiccup is not an answer.
+      console.error(`  (retrying after ${String(e.message ?? e).slice(0, 60)})`);
+      continue;
+    }
+    const mine = (page.messages ?? page).filter(
+      (m) => !seen.has(m.id) && m.sender_type === "agent" && m.sender_id === agentId
+        && (m.content ?? "").trim(),
     );
-    if (reply) return { sec: Math.round((Date.now() - t0) / 1000), reply };
+    const real = mine.find((m) => !isAck(m.content.trim()));
+    if (real) return { sec: Math.round((Date.now() - t0) / 1000), reply: real, ack };
+    if (mine.length) ack = mine[0];
   }
-  return { sec: waitSec, reply: null };
+  return { sec: waitSec, reply: null, ack };
 }
 
 const SAMPLE = {
@@ -156,8 +189,14 @@ async function smoke() {
   let ok = true;
   for (const [label, agent, text] of tests) {
     if (!agent) { ok = false; console.log(`FAIL ${label}: no agent id in ids.json`); continue; }
-    const { sec, reply } = await ask(ids.roomId, agent, text);
-    if (!reply) { ok = false; console.log(`FAIL ${label}: no reply in ${sec}s\n`); continue; }
+    const { sec, reply, ack } = await ask(ids.roomId, agent, text);
+    if (!reply) {
+      ok = false;
+      console.log(ack
+        ? `FAIL ${label}: acknowledged ("${ack.content.trim().slice(0, 60)}") but no answer in ${sec}s\n`
+        : `FAIL ${label}: no reply at all in ${sec}s\n`);
+      continue;
+    }
     console.log(`OK   ${label}: ${sec}s\n${(reply.content ?? "").slice(0, 700)}\n`);
   }
   console.log(ok ? "all six answered" : "some teammates did not answer");

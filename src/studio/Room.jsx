@@ -55,7 +55,8 @@ export default function Room({ brief, formats, reload }) {
     }
   };
 
-  const spoken = new Set((messages || []).map(roleOf).filter(Boolean));
+  const spoken = new Set((messages || []).filter((m) => !m.ack).map(roleOf).filter(Boolean));
+  const working = new Set((messages || []).filter((m) => m.ack).map(roleOf).filter((r) => r && !spoken.has(r)));
   const next = ROLE_ORDER.find((r) => !spoken.has(r));
   const decide = (m, approve) => {
     if (!approve && !window.confirm("Reject this recommendation?")) return;
@@ -83,11 +84,11 @@ export default function Room({ brief, formats, reload }) {
         <p className="note">Signal Analyst → Scene Reader → Researcher → Format Strategist → Brand Guard → Scorer → a person approves.</p>
         {feedError ? <div className="error" role="alert">{feedError} Trying again every few seconds.</div> : null}
         {messages === null && !feedError ? <p className="note">Connecting to the room…</p> : null}
-        {messages?.length === 0 ? <p className="note" style={{ margin: "0.8rem 0" }}>The room is quiet. Send the engagement table to start the research.</p> : null}
+        {messages?.length === 0 ? <p className="note" style={{ margin: "0.8rem 0" }}>Nothing in the room for this brief yet. Send the engagement table to start the research.</p> : null}
         <div style={{ marginTop: "1rem" }}>
           {(messages || []).map((m) => {
             const role = roleOf(m);
-            const isRec = role === "scorer" && (m.json?.type === "recommendation" || /recommend/i.test(m.text));
+            const isRec = role === "scorer" && !m.ack && (m.json?.type === "recommendation" || (m.text.length > 200 && /recommend/i.test(m.text)));
             return (
               <div className={`msg ${role || "human"}`} key={m.id}>
                 <span className="who">{role ? ROLE_NAMES[role] : m.from && !/^(human|user|api)$/i.test(m.from) ? m.from : "Flinch app / team"}</span>
@@ -126,7 +127,7 @@ export default function Room({ brief, formats, reload }) {
           <div className="row">
             {ROLE_ORDER.map((r) => (
               <button key={r} className={`btn small ${r === next ? "" : "ghost"}`} disabled={Boolean(busy)} onClick={() => act(`nudge-${r}`, () => call("roomSay", { briefId: brief.id, text: `${ROLE_NAMES[r]}, it's your turn. Work from the messages above and hand to the next teammate when you're done.`, mentions: [r] }), `Handed to ${ROLE_NAMES[r]}.`)}>
-                {busy === `nudge-${r}` ? "…" : `${spoken.has(r) ? "✓ " : ""}${ROLE_NAMES[r]}`}
+                {busy === `nudge-${r}` ? "…" : `${spoken.has(r) ? "✓ " : working.has(r) ? "… " : ""}${ROLE_NAMES[r]}`}
               </button>
             ))}
           </div>
