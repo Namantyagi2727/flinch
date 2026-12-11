@@ -12,12 +12,12 @@ import CutPlayer from "../CutPlayer.jsx";
  * never "Generated with VEED". The server (firstPersonStatus) decides which of those it is;
  * this screen only obeys and shows it.
  *
- * props: cut (the Cut record for the First-person format), reload (re-read the study)
+ * props: format (the Format record for the First-person format), reload (re-read the study)
  */
 
 const FALLBACK_VIDEO_URL = "/recorded/first_person.mp4"; // public/recorded/first_person.mp4
 
-export default function VeedFirstPerson({ cut, reload }) {
+export default function VeedFirstPerson({ format, reload }) {
   const [f, setF] = useState({ imageUrl: "", audioUrl: "", resolution: "720p" });
   const [status, setStatus] = useState(null); // last firstPersonStatus body
   const [error, setError] = useState("");
@@ -30,15 +30,15 @@ export default function VeedFirstPerson({ cut, reload }) {
     clearTimeout(timer.current);
   }, []);
 
-  const poll = useCallback(async (cutId) => {
+  const poll = useCallback(async (formatId) => {
     try {
-      const body = await call("firstPersonStatus", { cutId });
+      const body = await call("firstPersonStatus", { formatId });
       if (!live.current) return;
       setStatus(body);
       setError("");
       if (body.state === "generating") {
         const wait = Math.max(2, Number(body.pollSeconds) || 10) * 1000;
-        timer.current = setTimeout(() => poll(cutId), wait);
+        timer.current = setTimeout(() => poll(formatId), wait);
       } else if (body.state === "generated") {
         reload?.();
       }
@@ -46,18 +46,18 @@ export default function VeedFirstPerson({ cut, reload }) {
       if (!live.current) return;
       // Keep the last known state on screen; a single failed check is not a failed render.
       setError(errorText(e));
-      timer.current = setTimeout(() => poll(cutId), 10000);
+      timer.current = setTimeout(() => poll(formatId), 10000);
     }
   }, [reload]);
 
   // Pick the job up again after a reload: the deadline is held server side.
   useEffect(() => {
     clearTimeout(timer.current);
-    if (cut?.id && cut.veedJobId) poll(cut.id);
+    if (format?.id && format.veedJobId) poll(format.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cut?.id, cut?.veedJobId]);
+  }, [format?.id, format?.veedJobId]);
 
-  if (!cut) return null;
+  if (!format) return null;
 
   const generate = async (e) => {
     e.preventDefault();
@@ -69,13 +69,13 @@ export default function VeedFirstPerson({ cut, reload }) {
     setBusy(true);
     try {
       await call("generateFirstPersonFormat", {
-        cutId: cut.id,
+        formatId: format.id,
         imageUrl: f.imageUrl.trim(),
         audioUrl: f.audioUrl.trim(),
         resolution: f.resolution,
       });
       setStatus({ state: "generating", elapsedSec: 0, pollSeconds: 10 });
-      poll(cut.id);
+      poll(format.id);
       reload?.();
     } catch (err) {
       setError(errorText(err));
@@ -84,9 +84,9 @@ export default function VeedFirstPerson({ cut, reload }) {
     }
   };
 
-  const state = status?.state ?? (cut.veedStatus === "COMPLETED" && cut.videoUrl ? "generated" : cut.veedStatus === "FALLBACK" ? "fallback" : "none");
-  const generatedByVeed = state === "generated" && cut.videoSource !== "recorded";
-  const videoUrl = generatedByVeed ? (status?.videoUrl || cut.videoUrl) : state === "fallback" ? FALLBACK_VIDEO_URL : null;
+  const state = status?.state ?? (format.veedStatus === "COMPLETED" && format.videoUrl ? "generated" : format.veedStatus === "FALLBACK" ? "fallback" : "none");
+  const generatedByVeed = state === "generated" && format.videoSource !== "recorded";
+  const videoUrl = generatedByVeed ? (status?.videoUrl || format.videoUrl) : state === "fallback" ? FALLBACK_VIDEO_URL : null;
 
   return (
     <div className="card">

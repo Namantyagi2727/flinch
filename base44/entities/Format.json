@@ -1,0 +1,145 @@
+{
+  "name": "Format",
+  "type": "object",
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    }
+  },
+  "properties": {
+    "briefId": {
+      "type": "string"
+    },
+    "key": {
+      "type": "string",
+      "enum": [
+        "logo_first",
+        "problem_first",
+        "product_in_use",
+        "first_person"
+      ]
+    },
+    "name": {
+      "type": "string"
+    },
+    "shots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "assetUrl": {
+            "type": "string"
+          },
+          "assetKind": {
+            "type": "string"
+          },
+          "assetLabel": {
+            "type": "string"
+          },
+          "line": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "cta": {
+      "type": "string"
+    },
+    "version": {
+      "type": "integer",
+      "default": 1
+    },
+    "rejectedLines": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "videoUrl": {
+      "type": "string"
+    },
+    "videoSource": {
+      "type": "string",
+      "enum": [
+        "veed",
+        "recorded"
+      ]
+    },
+    "veedJobId": {
+      "type": "string"
+    },
+    "veedStatus": {
+      "type": "string",
+      "enum": [
+        "PROCESSING",
+        "COMPLETED",
+        "FALLBACK"
+      ]
+    },
+    "veedStartedAt": {
+      "type": "string"
+    },
+    "veedError": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "briefId",
+    "key",
+    "name",
+    "shots"
+  ]
+}
