@@ -53,7 +53,7 @@ In the tester's browser: MediaPipe Face Landmarker (`src/tester/face.js`), with 
 |---|---|
 | Design | A phone-first tester flow (consent, camera check, four formats) and the Audience Lab: an interactive chart with a line per format, tooltips, format toggles and clickable flinch markers that open a moment inspector showing the shot on screen and the teammates' findings; format rankings and a CSV export of the aggregated results. The Research Room shows the six teammates and the human approval as one pipeline |
 | Uniqueness | Formats generated from the brief, watched by real people with on-phone face signals, then researched by an AI team: a flinch moment is traced from the number to the scene to a cited source to a proposed change to a human approval |
-| Technical execution | Live on real testers at the venue; on-device MediaPipe; Base44 entities, row-level rules, functions and AI calls; Oasis REST bridge with sender-matched replies; tests in `tests/` |
+| Technical execution | Runs live on real phones (the number of completed testers is shown on the dashboard, never estimated); on-device MediaPipe; Base44 entities, row-level rules, functions and AI calls; Oasis REST bridge with sender-matched replies; tests in `tests/` |
 | Business execution | B2B customer, per-study and monthly pricing above, paid tester panel |
 
 ## Demo
