@@ -19,6 +19,9 @@ Built at Madison Avenue: The Media and Advertising Hackathon (localhost:nyc + Pl
 ## Who it is for
 A company or agency that can now make endless ad variations and cannot tell which ones hold attention. They are the customer. Testers are a paid panel, in two tiers: phone only, and phone plus smartwatch (the watch tier is designed, not built).
 
+## How it makes money
+The customer is the company or agency (B2B); testers are a paid panel. Pricing is a hypothesis we have not tested with customers yet: about **$1,500 per study** (four generated formats, a 50-person tester panel, the Oasis research report and recommendation), or **$4,000 a month** for an agency running up to four studies. Tester pay comes out of the study price. The moat is the reaction data: every study adds second-by-second evidence about which openings hold attention, which is what a future format model would learn from.
+
 ## The score, and its limits
 Per tester, per second (0 to 100): 0 if the ad was swiped away or no face is in view; otherwise 50 if looking at the screen, plus up to 30 for expression change, plus up to 20 for a steady head. Per format per second: the average across testers. **Flinch moment:** the average moves 15 points or more from the previous second, or 30% or more of testers look away or swipe. **Format score:** average engagement over the 6 seconds times the share who watched to the end. On screen it is called the Neuro-Engagement Score.
 
@@ -41,6 +44,17 @@ Per tester, per second (0 to 100): 0 if the ad was swiped away or no face is in 
 
 ## Where the face tracking runs
 In the tester's browser: MediaPipe Face Landmarker (`src/tester/face.js`), with the model and runtime served from the app itself. Frames never leave the page.
+
+## How it maps to the judging
+| Criterion | Where to look |
+|---|---|
+| Design | The tester flow (consent, camera check, four formats) and one dashboard chart: a line per format, flinch moments marked, click a marker for the scene and the teammates' explanation |
+| Uniqueness | Formats generated from the brief, watched by real people with on-phone face signals, then researched by an AI team: a flinch moment is traced from the number to the scene to a cited source to a proposed change to a human approval |
+| Technical execution | Live on real testers at the venue; on-device MediaPipe; Base44 entities, row-level rules, functions and AI calls; Oasis REST bridge with sender-matched replies; tests in `tests/` |
+| Business execution | B2B customer, per-study and monthly pricing above, paid tester panel |
+
+## Demo
+Demo video: DEMO_LINK (recorded on the day). Live app: https://flinch-df48fc76.base44.app
 
 ## Run it yourself
 ```
