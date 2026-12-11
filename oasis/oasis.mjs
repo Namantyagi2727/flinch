@@ -12,9 +12,21 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const BASE = "https://api.joinoasis.com/api/v1";
-const KEY = process.env.OASIS_API_KEY;
+
+// The key comes from the environment, or from .env at the repo root (gitignored).
+// It is never printed, logged or written anywhere else.
+function keyFromEnvFile() {
+  const file = join(here, "..", ".env");
+  if (!existsSync(file)) return undefined;
+  for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
+    const m = /^\s*OASIS_API_KEY\s*=\s*(.*)\s*$/.exec(line);
+    if (m) return m[1].replace(/^['"]|['"]$/g, "").trim();
+  }
+  return undefined;
+}
+const KEY = process.env.OASIS_API_KEY || keyFromEnvFile();
 if (!KEY) {
-  console.error("Set OASIS_API_KEY in this shell first.");
+  console.error("No Oasis key. Put OASIS_API_KEY in .env at the repo root, or in this shell.");
   process.exit(1);
 }
 const IDS = join(here, "ids.json"); // room id and teammate UUIDs, not secret
