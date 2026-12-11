@@ -101,7 +101,16 @@ export default function Tester() {
               </ul>
               <div className="spacer" />
               <button className="btn hot block" onClick={() => setStep("tier")}>I agree, continue</button>
-              <p className="note">Don't want to? Just close this page. Nothing has been recorded.</p>
+              <button className="btn ghost block" style={{ marginTop: "0.6rem" }} onClick={() => setStep("left")}>No thanks, leave</button>
+              <p className="note">Nothing has been recorded.</p>
+            </>
+          )}
+          {step === "left" && (
+            <>
+              <h1>No problem.</h1>
+              <p>Nothing was recorded and the camera was never turned on. You can close this page.</p>
+              <div className="spacer" />
+              <button className="btn ghost block" onClick={() => setStep("consent")}>Go back</button>
             </>
           )}
           {step === "tier" && (
