@@ -35,35 +35,67 @@ const TEAM = [
   { key: "guard", name: "Brand Guard", agent_role: "Checks cuts against claims and locked elements", file: "brand-guard.md" },
 ];
 
+// Whoever created the workspace, setup is safe to re-run: a teammate or room that is
+// already there by name is adopted and updated, never duplicated.
 async function setup(study = "Flinch study") {
-  if (existsSync(IDS)) throw new Error("oasis/ids.json exists; use sync, or delete it to start again.");
   const org = (await api("GET", "/me/organization")).org_id;
+  const existingAgents = await api("GET", `/organizations/${org}/agents`);
+  const agentList = existingAgents.agents ?? existingAgents;
   const oasisAgents = {};
+
   for (const t of TEAM) {
-    const a = await api("POST", `/organizations/${org}/agents`, {
+    const found = agentList.find((a) => (a.name ?? "").trim().toLowerCase() === t.name.toLowerCase());
+    const body = {
       name: t.name,
       agent_role: t.agent_role,
       system_prompt: prompt(t.file),
       response_style: "direct",
-      composio_toolkits: [],
       composio_require_approval: true,
       enable_memory_recall: true,
-    });
-    oasisAgents[t.key] = a.agent_id;
+    };
+    if (found) {
+      await api("PUT", `/agents/${found.agent_id}`, body);
+      oasisAgents[t.key] = found.agent_id;
+      console.error(`adopted existing teammate ${t.name}`);
+    } else {
+      const created = await api("POST", `/organizations/${org}/agents`, { ...body, composio_toolkits: [] });
+      oasisAgents[t.key] = created.agent_id;
+      console.error(`created teammate ${t.name}`);
+    }
   }
-  const creative = await api("POST", `/organizations/${org}/rooms`, {
-    name: `${study} · creative room`,
-    description: "Creator, client, Audience, Editor and Brand Guard settle the cut.",
-    agent_participants: Object.values(oasisAgents),
-    visibility: "private",
-  });
-  const followup = await api("POST", `/organizations/${org}/rooms`, {
-    name: `${study} · viewer follow-ups`,
-    description: "Private. Audience asks each viewer one follow-up. Editor and Brand Guard are not here.",
-    agent_participants: [oasisAgents.audience],
-    visibility: "private",
-  });
-  const ids = { orgId: org, creativeRoomId: creative.id, followupRoomId: followup.id, oasisAgents };
+
+  const existingRooms = await api("GET", `/organizations/${org}/rooms`);
+  const roomList = existingRooms.rooms ?? existingRooms;
+  const roomByName = (name) => roomList.find((r) => (r.name ?? "").trim().toLowerCase() === name.toLowerCase());
+
+  async function room(name, description, agents) {
+    const found = roomByName(name);
+    if (found) {
+      console.error(`adopted existing room ${name}`);
+      // No REST endpoint adds a teammate to a room after creation: check and report instead.
+      const missing = agents.filter((id) => !(found.agent_participants ?? []).includes(id));
+      if (missing.length) console.error(`  WARNING: add these teammates to "${name}" in the Oasis UI: ${missing.join(", ")}`);
+      return found.id;
+    }
+    const made = await api("POST", `/organizations/${org}/rooms`, {
+      name, description, agent_participants: agents, visibility: "private",
+    });
+    console.error(`created room ${name}`);
+    return made.id;
+  }
+
+  const creativeRoomId = await room(
+    `${study} · creative room`,
+    "Creator, client, Audience, Editor and Brand Guard settle the cut.",
+    Object.values(oasisAgents),
+  );
+  const followupRoomId = await room(
+    `${study} · viewer follow-ups`,
+    "Private. Audience asks each viewer one follow-up. Editor and Brand Guard are not here.",
+    [oasisAgents.audience],
+  );
+
+  const ids = { orgId: org, creativeRoomId, followupRoomId, oasisAgents };
   writeFileSync(IDS, JSON.stringify(ids, null, 2) + "\n");
   console.log(JSON.stringify(ids, null, 2));
 }
