@@ -24,10 +24,23 @@ for (const s of shots) if (!existsSync(s)) throw new Error(`missing shot: ${s}`)
 const listFile = join(tmpdir(), `flinch-concat-${Date.now()}.txt`);
 writeFileSync(listFile, shots.map((s) => `file '${s.replace(/'/g, "'\\''")}'`).join("\n") + "\n");
 
+// drawtext needs an explicit font file: ffmpeg on Windows has no fontconfig and crashes without one.
+function fontPath() {
+  const candidates = [
+    process.env.FLINCH_FONT,
+    "C:/Windows/Fonts/segoeuib.ttf", "C:/Windows/Fonts/arialbd.ttf", "C:/Windows/Fonts/arial.ttf",
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf", "/Library/Fonts/Arial.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+  ].filter(Boolean);
+  const found = candidates.find((f) => existsSync(f));
+  if (!found) throw new Error("No font found for the caption. Set FLINCH_FONT to a .ttf path.");
+  return found.replace(/\\/g, "/").replace(/:/g, "\\:"); // escaped for ffmpeg's filter parser
+}
+
 const args = ["-y", "-f", "concat", "-safe", "0", "-i", listFile];
 if (caption) {
   const text = caption.replace(/\\/g, "\\\\").replace(/:/g, "\\:").replace(/'/g, "\u2019");
-  args.push("-vf", `drawtext=text='${text}':fontcolor=white:fontsize=h/18:box=1:boxcolor=black@0.55:boxborderw=14:x=(w-text_w)/2:y=h-(h/8)`);
+  args.push("-vf", `drawtext=fontfile='${fontPath()}':text='${text}':fontcolor=white:fontsize=h/18:box=1:boxcolor=black@0.55:boxborderw=14:x=(w-text_w)/2:y=h-(h/8)`);
 }
 args.push("-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out);
 
