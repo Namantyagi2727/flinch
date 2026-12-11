@@ -1,6 +1,7 @@
 {
   "name": "ViewerSession",
   "type": "object",
+  "rls": { "create": false, "read": false, "update": false, "delete": false },
   "properties": {
     "studyId": { "type": "string" },
     "round": { "type": "integer", "enum": [1, 2] },

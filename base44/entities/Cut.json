@@ -1,6 +1,12 @@
 {
   "name": "Cut",
   "type": "object",
+  "rls": {
+    "create": { "$or": [{ "user_condition": { "role": "admin" } }, { "user_condition": { "role": "user" } }] },
+    "read": { "$or": [{ "user_condition": { "role": "admin" } }, { "user_condition": { "role": "user" } }] },
+    "update": { "$or": [{ "user_condition": { "role": "admin" } }, { "user_condition": { "role": "user" } }] },
+    "delete": { "$or": [{ "user_condition": { "role": "admin" } }, { "user_condition": { "role": "user" } }] }
+  },
   "properties": {
     "studyId": { "type": "string" },
     "name": { "type": "string", "description": "Story open, Product open, Third cut" },
