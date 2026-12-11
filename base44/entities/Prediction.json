@@ -1,0 +1,13 @@
+{
+  "name": "Prediction",
+  "type": "object",
+  "properties": {
+    "studyId": { "type": "string" },
+    "author": { "type": "string", "enum": ["creator", "client"] },
+    "favouredCutId": { "type": "string" },
+    "claim": { "type": "string" },
+    "sealed": { "type": "boolean", "default": true },
+    "createdAt": { "type": "string", "format": "date-time" }
+  },
+  "required": ["studyId", "author", "favouredCutId"]
+}

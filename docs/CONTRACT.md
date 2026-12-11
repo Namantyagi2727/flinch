@@ -18,7 +18,7 @@ Draft v1, 2026-12-11 (v1 adds Study.oasisAgents/originalCutId/thirdCutId, Viewer
 ## Backend functions (Base44, Deno)
 | Function | Input | Output |
 |---|---|---|
-| `assignCut` | `{studyId, deviceKey}` | `{sessionId, cutId, cutVersion, shotUrls[], caption}` — same answer on refresh; never a second cut of the same study |
+| `assignCut` | `{studyId, deviceKey}` | `{sessionId, cutId, cutVersion, shotUrls[], videoUrl, caption, round, alreadyAnswered}` — same answer on refresh; never a second cut of the same study |
 | `recordSession` | `{sessionId, secondsWatched, completed, swipedAtSec, replays, recallAnswer, productAnswer}` | `{ok}` — rejects empty/duplicate submits with a readable error |
 | `oasisSendViewerAnswer` | `{sessionId}` | `{oasisMessageId}` — posts to `followupRoomId`, mentions Audience |
 | `oasisGetFollowup` | `{sessionId}` | `{status: "waiting"\|"ready"\|"timeout", question?}` |

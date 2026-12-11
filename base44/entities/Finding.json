@@ -1,0 +1,13 @@
+{
+  "name": "Finding",
+  "type": "object",
+  "properties": {
+    "studyId": { "type": "string" },
+    "claim": { "type": "string" },
+    "sessionIds": { "type": "array", "items": { "type": "string" } },
+    "quotes": { "type": "array", "items": { "type": "string" } },
+    "momentSec": { "type": "number" },
+    "oasisMessageId": { "type": "string" }
+  },
+  "required": ["studyId", "claim"]
+}

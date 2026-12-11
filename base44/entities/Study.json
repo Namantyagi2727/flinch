@@ -1,0 +1,28 @@
+{
+  "name": "Study",
+  "type": "object",
+  "properties": {
+    "title": { "type": "string" },
+    "brand": { "type": "string" },
+    "question": { "type": "string" },
+    "mainMeasure": { "type": "string", "description": "e.g. explains hands-free benefit unaided" },
+    "secondaryMeasure": { "type": "string", "description": "e.g. completion" },
+    "recallRule": { "type": "string", "description": "Written before any answers are read" },
+    "lockedElements": { "type": "array", "items": { "type": "string" } },
+    "phase": { "type": "string", "enum": ["setup", "round1", "review", "retest", "decided"], "default": "setup" },
+    "creativeRoomId": { "type": "string", "description": "Oasis room id" },
+    "followupRoomId": { "type": "string", "description": "Oasis room id" },
+    "oasisAgents": {
+      "type": "object",
+      "description": "Oasis teammate UUIDs used in mentions",
+      "properties": {
+        "audience": { "type": "string" },
+        "editor": { "type": "string" },
+        "guard": { "type": "string" }
+      }
+    },
+    "originalCutId": { "type": "string", "description": "Cut the creator would otherwise ship" },
+    "thirdCutId": { "type": "string", "description": "Unset (null) until a third cut is approved" }
+  },
+  "required": ["title"]
+}

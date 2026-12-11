@@ -1,0 +1,24 @@
+{
+  "name": "ViewerSession",
+  "type": "object",
+  "properties": {
+    "studyId": { "type": "string" },
+    "round": { "type": "integer", "enum": [1, 2] },
+    "cutId": { "type": "string" },
+    "cutVersion": { "type": "integer" },
+    "deviceKey": { "type": "string", "description": "Random client id from localStorage. Never a name." },
+    "secondsWatched": { "type": "number" },
+    "completed": { "type": "boolean", "default": false },
+    "swipedAtSec": { "type": "number" },
+    "replays": { "type": "integer", "default": 0 },
+    "recallAnswer": { "type": "string" },
+    "productAnswer": { "type": "string" },
+    "followupQuestion": { "type": "string" },
+    "followupAnswer": { "type": "string" },
+    "recallScore": { "type": "integer", "description": "null (unscored), 0 or 1" },
+    "mainMeasureScore": { "type": "integer", "description": "null (unscored), 0 or 1" },
+    "followupSentAt": { "type": "string", "format": "date-time" },
+    "followupMessageId": { "type": "string" }
+  },
+  "required": ["studyId", "round", "cutId", "cutVersion", "deviceKey"]
+}

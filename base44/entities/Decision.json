@@ -1,0 +1,12 @@
+{
+  "name": "Decision",
+  "type": "object",
+  "properties": {
+    "studyId": { "type": "string" },
+    "chosenCutId": { "type": "string" },
+    "reason": { "type": "string" },
+    "signedBy": { "type": "string" },
+    "signedAt": { "type": "string", "format": "date-time" }
+  },
+  "required": ["studyId", "chosenCutId"]
+}
