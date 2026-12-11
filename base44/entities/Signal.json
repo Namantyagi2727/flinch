@@ -1,0 +1,65 @@
+{
+  "name": "Signal",
+  "type": "object",
+  "rls": {
+    "create": false,
+    "read": false,
+    "update": false,
+    "delete": false
+  },
+  "properties": {
+    "sessionId": {
+      "type": "string"
+    },
+    "briefId": {
+      "type": "string"
+    },
+    "formatId": {
+      "type": "string"
+    },
+    "camera": {
+      "type": "boolean"
+    },
+    "finished": {
+      "type": "boolean"
+    },
+    "swipedAtSec": {
+      "type": "number"
+    },
+    "seconds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "s": {
+            "type": "integer"
+          },
+          "face_present": {
+            "type": "number"
+          },
+          "looking_at_screen": {
+            "type": "number"
+          },
+          "blink": {
+            "type": "number"
+          },
+          "head_motion": {
+            "type": "number"
+          },
+          "expression_change": {
+            "type": "number"
+          },
+          "watched": {
+            "type": "number"
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "sessionId",
+    "briefId",
+    "formatId",
+    "seconds"
+  ]
+}

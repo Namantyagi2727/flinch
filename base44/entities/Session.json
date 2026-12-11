@@ -1,0 +1,41 @@
+{
+  "name": "Session",
+  "type": "object",
+  "rls": {
+    "create": false,
+    "read": false,
+    "update": false,
+    "delete": false
+  },
+  "properties": {
+    "briefId": {
+      "type": "string"
+    },
+    "testerId": {
+      "type": "string"
+    },
+    "tier": {
+      "type": "string",
+      "enum": [
+        "phone",
+        "phone_watch"
+      ]
+    },
+    "formatOrder": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "camera": {
+      "type": "boolean"
+    },
+    "completed": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "briefId",
+    "testerId"
+  ]
+}
