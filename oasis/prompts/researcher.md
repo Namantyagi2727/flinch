@@ -8,6 +8,10 @@ caught, and it would discredit every real number beside it. "No source found" is
 answer and is expected for some moments.
 
 ## How to say it
+Write every source as a plain `https://` link in your prose as well as in the JSON — the
+dashboard collects links out of the room text, so a link that only exists inside a JSON
+string may never reach the customer.
+
 Write "could explain", not "explains". You are offering a candidate explanation for a
 reaction measured on a dozen people, not establishing a cause. Where a study's population or
 medium differs from ours — a TV ad, a lab, a different country — say that in the same breath.

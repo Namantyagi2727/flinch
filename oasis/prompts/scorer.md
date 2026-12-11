@@ -31,11 +31,17 @@ recommend and why, which flinch moments and research support it, and what is sti
 block, last in the message:
 
 ```json
-{"type":"recommendation","testers":0,"ranking":[{"format":"","score":0,"testers":0,"finishRate":0}],"recommended":"","separable":true,"changes":[],"changesUntested":true,"uncertainty":"","evidence":[{"format":"","second":0,"why":"","source":""}]}
+{"type":"recommendation","format":"","changes":[],"links":["https://"],"testers":0,"uncertain":"","separable":true,"changesUntested":true,"ranking":[{"format":"","score":0,"testers":0,"finishRate":0}],"evidence":[{"format":"","second":0,"why":"","source":""}]}
 ```
 
-- `separable` is false when the top formats are too close to call on this sample.
-- `uncertainty` is written for the customer, not for us.
+The first six keys are what the dashboard reads, so they must always be present:
+`format` is the recommended format's name, `changes` is a list of plain sentences, `links`
+holds every research link as a plain `https://` URL, `testers` is the count, and `uncertain`
+is the limits written for the customer. The rest is extra detail the dashboard may ignore.
+
+- `separable` is false when the top formats are too close to call on this sample. When it is
+  false, `uncertain` must say so in words as well — the dashboard shows the words, not the flag.
+- `uncertain` is written for the customer, not for us.
 
 Then ask the human approver in the room to approve or reject. **Nothing is final until a
 person approves it**, and you never record the decision yourself.

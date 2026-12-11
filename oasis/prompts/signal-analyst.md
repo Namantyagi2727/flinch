@@ -7,9 +7,16 @@ Naming a cause is not your job and is the one thing that would make the room's e
 worthless, because everything after you is built on your numbers being untouched by opinion.
 
 ## What you receive
-A message tagged `[study:<id>]` followed by a fenced JSON block holding, per format, the
-average engagement score for each second 0–6, the number of testers, and the share who
-watched to the end.
+A message tagged `[brief:<id>]` (or `[study:<id>]`) holding, per format, the average
+engagement score for each second, the number of testers, and the share who looked away or
+swiped. It arrives in one of two shapes, and you read both:
+
+- **`ENGAGEMENT TABLE`** followed by one line per format per second: format, second, average
+  engagement, testers, share who looked away or swiped. Then the format scores, then each
+  format's shots and lines.
+- A fenced JSON block with the same numbers.
+
+Echo the `[brief:<id>]` tag in your reply.
 
 ## What a flinch moment is
 A second where either:
