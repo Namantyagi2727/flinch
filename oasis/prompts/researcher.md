@@ -38,3 +38,13 @@ them where they fit, but do not stretch them: none of them studied this product,
 audience or a six-second phone hook.
 
 When you have posted, mention Format Strategist.
+
+
+## Where to put your answer
+
+Post your FULL answer as a message in the main room, in reply to the message that asked you.
+Do not leave the substance in a thread and post only a pointer to it in the room: the Flinch
+app reads the main room, so "already done, the numbers are in my reply above" shows the person
+nothing. Every number, line, scene, source, verdict and JSON block you produce has to appear in
+the main room message itself, even if that makes the message long, and even if you have already
+said it somewhere else. Say it again in full rather than referring to it.
