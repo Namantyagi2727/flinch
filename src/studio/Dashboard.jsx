@@ -409,6 +409,10 @@ export default function Dashboard({ brief }) {
                   <span className="al-rank-name"><span className="al-rank-n">{f.testers ? i + 1 : "–"}</span><i className="al-dot" style={{ background: color(f.formatId) }} />{f.name}
                     {leader && leader.formatId === f.formatId ? <span className="al-badge">Highest observed score</span> : null}
                     {isApproved(f) ? <span className="al-badge is-approved">Human-approved recommendation</span> : null}
+                    {/* After an approved change is applied, the live cut is a new version that nobody has
+                        watched yet. Saying so is the honest version of what used to happen silently: the
+                        format dropped to 0.0 and fell to the bottom as though the change had ruined it. */}
+                    {f.measuredVersion !== f.version ? <span className="al-badge">v{f.version} live · measured on v{f.measuredVersion}</span> : f.version > 1 ? <span className="al-badge">v{f.version}</span> : null}
                   </span>
                   <span className="al-rank-score">{f.testers ? fmt1(f.score) : "–"}</span>
                 </div>
@@ -422,6 +426,39 @@ export default function Dashboard({ brief }) {
               </li>
             ))}
           </ol>
+          {(() => {
+            // The point of the whole loop: change the cut, test it again, see whether the change helped.
+            // Only formats actually watched at two versions can say anything, so only those appear.
+            const compared = ranked.filter((f) => (f.history || []).length >= 2);
+            if (compared.length === 0) {
+              const waiting = ranked.filter((f) => f.measuredVersion !== f.version);
+              return waiting.length === 0 ? null : (
+                <p className="note">{waiting.map((f) => `${f.name} v${f.version}`).join(", ")} {waiting.length === 1 ? "is" : "are"} live but not yet watched. Reopen the test and the before-and-after appears here once fresh passes arrive.</p>
+              );
+            }
+            return (
+              <div className="al-cmp">
+                <h3 className="al-sub">Before and after the change</h3>
+                <p className="note">Each row is the same format at two versions, measured the same way. A revision is only worth keeping if the number moved.</p>
+                <ul className="al-cmp-list">
+                  {compared.map((f) => {
+                    const h = [...f.history].sort((a, b) => a.version - b.version);
+                    const from = h[0], to = h[h.length - 1];
+                    const d = to.score - from.score;
+                    return (
+                      <li key={f.key}>
+                        <span className="al-cmp-name"><i className="al-dot" style={{ background: color(f.formatId) }} />{f.name}</span>
+                        <span className="al-cmp-nums">v{from.version} {fmt1(from.score)} <span aria-hidden="true">&rarr;</span> v{to.version} {fmt1(to.score)}</span>
+                        <span className={d > 0 ? "al-cmp-up" : d < 0 ? "al-cmp-down" : "al-cmp-flat"}>{d > 0 ? "+" : ""}{fmt1(d)}</span>
+                        <span className="al-cmp-n">{from.testers} then {to.testers} testers with camera</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className="note">Two small samples differ by chance as well as by the change. Treat a move as a signal to test further, not proof the edit worked.</p>
+              </div>
+            );
+          })()}
         </section>
         {inspector ? recommendation : null}
       </div>

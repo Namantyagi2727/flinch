@@ -138,6 +138,19 @@
 .al-chip { margin-left: 4px; background: none; border: 1px solid var(--border, #D9D6CE); border-radius: 3px; padding: 2px 8px; min-height: 24px; font: inherit; font-size: 0.75rem; font-variant-numeric: tabular-nums; color: var(--ink, #171714); cursor: pointer; }
 .al-chip:hover { border-color: var(--ink, #171714); }
 
+/* Before and after: the same format at two versions, so a revision can be judged rather than assumed. */
+.al-cmp { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border, #D9D6CE); }
+.al-cmp-list { list-style: none; margin: 10px 0 12px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.al-cmp-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; font-size: 0.875rem; }
+.al-cmp-name { display: inline-flex; align-items: baseline; gap: 7px; font-weight: 600; color: var(--ink, #171714); min-width: 11rem; }
+.al-cmp-nums { font-variant-numeric: tabular-nums; color: var(--ink, #171714); }
+.al-cmp-up, .al-cmp-down, .al-cmp-flat { font-variant-numeric: tabular-nums; font-weight: 700; padding: 2px 7px; border-radius: 3px; font-size: 0.8125rem; }
+.al-cmp-up { color: var(--success, #2C7850); border: 1px solid var(--success, #2C7850); }
+.al-cmp-down { color: var(--accent, #E8421C); border: 1px solid var(--accent, #E8421C); }
+.al-cmp-flat { color: var(--muted, #77736C); border: 1px solid var(--border, #D9D6CE); }
+.al-cmp-n { color: var(--muted, #77736C); font-size: 0.8125rem; }
+@media (max-width: 560px) { .al-cmp-name { min-width: 100%; } }
+
 .al button:focus-visible, .al a:focus-visible, .al summary:focus-visible { outline: 2px solid var(--accent, #E8421C); outline-offset: 2px; }
 
 @media (pointer: coarse) {
