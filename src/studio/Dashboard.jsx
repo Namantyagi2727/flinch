@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { base44, call } from "../api.js";
-import { aboutMoment, prose, roleOf, ROLE_NAMES } from "./roomUtil.js";
+import { aboutMoment, aboutFormat, prose, roleOf, ROLE_NAMES } from "./roomUtil.js";
 import "./dashboard.css";
 
 // Audience Lab: engagement per second for every format, flinch moments, format rankings, the recommendation and its evidence.
@@ -208,7 +208,11 @@ export default function Dashboard({ brief }) {
     const shotIndex = Math.min(2, Math.floor(s / 2));
     const shot = pickedFormat.shots?.[shotIndex];
     const said = aboutMoment(room, pickedFormat.name, s);
-    const saidLinks = [...new Set(said.flatMap((m) => m.links || []))];
+    // Two different silences used to read the same. If nothing is pinned to this second, fall back to
+    // what was said about the format and label it as such, rather than claiming nobody discussed it.
+    const alsoSaid = said.length === 0 ? aboutFormat(room, pickedFormat.name) : [];
+    const shown = said.length > 0 ? said : alsoSaid;
+    const saidLinks = [...new Set(shown.flatMap((m) => m.links || []))];
     const hasCam = pickedFormat.testers > 0 && p;
     return (
       <section className="al-panel al-inspector" aria-label="Moment inspector" aria-live="polite">
@@ -261,8 +265,9 @@ export default function Dashboard({ brief }) {
 
         <h3 className="al-sub">Research findings</h3>
         {roomNote ? <p className="note">The room can't be read right now: {roomNote}</p> : null}
-        {!roomNote && said.length === 0 ? <p className="note">No research findings for this moment yet. The teammates haven't discussed it; send the table from the Research room page.</p> : null}
-        {said.map((m) => <div className="al-msg" key={m.id}><span className="al-who">{ROLE_NAMES[roleOf(m)]}</span><div className="al-text">{prose(m.text).slice(0, 700) || "(structured block only)"}</div></div>)}
+        {!roomNote && shown.length === 0 ? <p className="note">No research findings for this moment yet. The teammates haven't discussed this format at all; send the table from the Research room page.</p> : null}
+        {!roomNote && said.length === 0 && alsoSaid.length > 0 ? <p className="note">Nothing the teammates wrote points at second {s} specifically. What they said about {pickedFormat.name}:</p> : null}
+        {shown.map((m) => <div className="al-msg" key={m.id}><span className="al-who">{ROLE_NAMES[roleOf(m)]}</span><div className="al-text">{prose(m.text).slice(0, 700) || "(structured block only)"}</div></div>)}
         {saidLinks.length ? <><h3 className="al-sub">Evidence links</h3><ul className="al-links">{saidLinks.map((u) => <li key={u}><EvLink u={u} /></li>)}</ul></> : null}
       </section>
     );
