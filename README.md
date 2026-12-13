@@ -57,7 +57,7 @@ In the tester's browser: MediaPipe Face Landmarker (`src/tester/face.js`), with 
 | Business execution | B2B customer, per-study and monthly pricing above, paid tester panel |
 
 ## Demo
-Demo video: https://drive.google.com/file/d/1dP7GYP9HYcUyzXLFZTAczqo6dXDb-pme/view?usp=sharing (recorded on the day). Live app: https://flinch-df48fc76.base44.app · LinkedIn post: https://lnkd.in/p/gKDZhyVm
+Product video (latest): https://drive.google.com/file/d/1HzacqJ17kTtMim-VJufQzpwvGtPjmPa7/view?usp=sharing · Hackathon demo (recorded on the day): https://drive.google.com/file/d/1dP7GYP9HYcUyzXLFZTAczqo6dXDb-pme/view?usp=sharing. Live app: https://flinch-df48fc76.base44.app · LinkedIn post: https://lnkd.in/p/gKDZhyVm
 
 ## The ads
 The four formats as finished video, in `assets/`:
