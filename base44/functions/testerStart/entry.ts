@@ -18,7 +18,14 @@ Deno.serve(async (req: Request) => {
     const formats = latestPerKey(all);
     if (formats.length === 0) return json({ error: "this test has no formats yet" }, 409);
 
-    let session: Rec | undefined = (await where(db.Session, { briefId: brief.id })).find((s) => s.testerId === body.testerId);
+    // A phone may take the test more than once, so this tester can have several sessions: work from the
+    // newest. Each pass is its own Session row with the SAME testerId, which is what lets the dashboard
+    // report people and passes as the different numbers they are, instead of counting one person as many.
+    // A repeat pass only ever starts when the phone asks for one; a refresh still resumes where it left off.
+    const mine = (await where(db.Session, { briefId: brief.id })).filter((s) => s.testerId === body.testerId);
+    mine.sort((a, b) => String(b.created_date ?? "").localeCompare(String(a.created_date ?? "")));
+    let session: Rec | undefined = mine[0];
+    if (body.again === true && session?.completed === true) session = undefined;
     const ids = formats.map((f) => f.id);
     if (!session || !(session.formatOrder ?? []).every((id: string) => ids.includes(id)) || (session.formatOrder ?? []).length !== ids.length) {
       const order = [...ids];

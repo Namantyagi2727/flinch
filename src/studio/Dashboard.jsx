@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { base44, call } from "../api.js";
-import { aboutMoment, prose, roleOf, ROLE_NAMES } from "./roomUtil.js";
+import { aboutMoment, aboutFormat, prose, roleOf, ROLE_NAMES } from "./roomUtil.js";
 import "./dashboard.css";
 
 // Audience Lab: engagement per second for every format, flinch moments, format rankings, the recommendation and its evidence.
@@ -208,7 +208,11 @@ export default function Dashboard({ brief }) {
     const shotIndex = Math.min(2, Math.floor(s / 2));
     const shot = pickedFormat.shots?.[shotIndex];
     const said = aboutMoment(room, pickedFormat.name, s);
-    const saidLinks = [...new Set(said.flatMap((m) => m.links || []))];
+    // Two different silences used to read the same. If nothing is pinned to this second, fall back to
+    // what was said about the format and label it as such, rather than claiming nobody discussed it.
+    const alsoSaid = said.length === 0 ? aboutFormat(room, pickedFormat.name) : [];
+    const shown = said.length > 0 ? said : alsoSaid;
+    const saidLinks = [...new Set(shown.flatMap((m) => m.links || []))];
     const hasCam = pickedFormat.testers > 0 && p;
     return (
       <section className="al-panel al-inspector" aria-label="Moment inspector" aria-live="polite">
@@ -261,8 +265,9 @@ export default function Dashboard({ brief }) {
 
         <h3 className="al-sub">Research findings</h3>
         {roomNote ? <p className="note">The room can't be read right now: {roomNote}</p> : null}
-        {!roomNote && said.length === 0 ? <p className="note">No research findings for this moment yet. The teammates haven't discussed it; send the table from the Research room page.</p> : null}
-        {said.map((m) => <div className="al-msg" key={m.id}><span className="al-who">{ROLE_NAMES[roleOf(m)]}</span><div className="al-text">{prose(m.text).slice(0, 700) || "(structured block only)"}</div></div>)}
+        {!roomNote && shown.length === 0 ? <p className="note">No research findings for this moment yet. The teammates haven't discussed this format at all; send the table from the Research room page.</p> : null}
+        {!roomNote && said.length === 0 && alsoSaid.length > 0 ? <p className="note">Nothing the teammates wrote points at second {s} specifically. What they said about {pickedFormat.name}:</p> : null}
+        {shown.map((m) => <div className="al-msg" key={m.id}><span className="al-who">{ROLE_NAMES[roleOf(m)]}</span><div className="al-text">{prose(m.text).slice(0, 700) || "(structured block only)"}</div></div>)}
         {saidLinks.length ? <><h3 className="al-sub">Evidence links</h3><ul className="al-links">{saidLinks.map((u) => <li key={u}><EvLink u={u} /></li>)}</ul></> : null}
       </section>
     );
@@ -285,12 +290,24 @@ export default function Dashboard({ brief }) {
       </header>
 
       <dl className="al-strip">
-        <div><dt>Testers completed</dt><dd>{data.testers.completed}</dd></div>
-        <div><dt>With camera signals</dt><dd>{data.testers.withCamera}</dd></div>
+        {/* People, not passes. A phone can take the test again, so the headline counts distinct testers
+            and the repeat passes are named underneath rather than folded into the number. */}
+        <div><dt>People tested</dt><dd>{data.testers.people ?? data.testers.completed}{data.testers.repeatPasses > 0 ? <span className="al-strip-sub"> · {data.testers.completed} passes</span> : null}</dd></div>
+        <div><dt>With camera signals</dt><dd>{data.testers.peopleWithCamera ?? data.testers.withCamera}</dd></div>
         <div><dt>Highest observed score</dt><dd className="al-strip-text">{leader ? <><i className="al-dot" style={{ background: color(leader.formatId) }} />{leader.name} <span className="al-strip-sub">{fmt1(leader.score)}</span></> : <span className="al-muted">No camera data yet</span>}</dd></div>
         <div><dt>Flinch moments</dt><dd>{momentCount}</dd></div>
       </dl>
-      {data.testers.completed > 0 && data.testers.completed < 10 ? <p className="warnmsg">Small sample: {data.testers.completed} tester{data.testers.completed === 1 ? "" : "s"}. Treat the ranking as a signal, not a result.</p> : null}
+      {(() => {
+        // The warning is about how many PEOPLE were watched, which is what limits the claim. Repeat
+        // passes add data but not independence, so they are said out loud rather than counted as testers.
+        const people = data.testers.people ?? data.testers.completed;
+        if (people === 0) return null;
+        const repeats = data.testers.repeatPasses || 0;
+        const tail = repeats > 0 ? ` ${data.testers.completed} passes in all: a repeat pass by the same phone is more data, not another opinion.` : "";
+        return people < 10
+          ? <p className="warnmsg">Small sample: {people} {people === 1 ? "person" : "people"}. Treat the ranking as a signal, not a result.{tail}</p>
+          : repeats > 0 ? <p className="warnmsg">{people} people,{tail}</p> : null;
+      })()}
 
       <div className="al-main">
         <section className="al-panel al-chartpanel" aria-label="Audience Attention Score per second">
@@ -392,6 +409,10 @@ export default function Dashboard({ brief }) {
                   <span className="al-rank-name"><span className="al-rank-n">{f.testers ? i + 1 : "–"}</span><i className="al-dot" style={{ background: color(f.formatId) }} />{f.name}
                     {leader && leader.formatId === f.formatId ? <span className="al-badge">Highest observed score</span> : null}
                     {isApproved(f) ? <span className="al-badge is-approved">Human-approved recommendation</span> : null}
+                    {/* After an approved change is applied, the live cut is a new version that nobody has
+                        watched yet. Saying so is the honest version of what used to happen silently: the
+                        format dropped to 0.0 and fell to the bottom as though the change had ruined it. */}
+                    {f.measuredVersion !== f.version ? <span className="al-badge">v{f.version} live · measured on v{f.measuredVersion}</span> : f.version > 1 ? <span className="al-badge">v{f.version}</span> : null}
                   </span>
                   <span className="al-rank-score">{f.testers ? fmt1(f.score) : "–"}</span>
                 </div>
@@ -405,6 +426,39 @@ export default function Dashboard({ brief }) {
               </li>
             ))}
           </ol>
+          {(() => {
+            // The point of the whole loop: change the cut, test it again, see whether the change helped.
+            // Only formats actually watched at two versions can say anything, so only those appear.
+            const compared = ranked.filter((f) => (f.history || []).length >= 2);
+            if (compared.length === 0) {
+              const waiting = ranked.filter((f) => f.measuredVersion !== f.version);
+              return waiting.length === 0 ? null : (
+                <p className="note">{waiting.map((f) => `${f.name} v${f.version}`).join(", ")} {waiting.length === 1 ? "is" : "are"} live but not yet watched. Reopen the test and the before-and-after appears here once fresh passes arrive.</p>
+              );
+            }
+            return (
+              <div className="al-cmp">
+                <h3 className="al-sub">Before and after the change</h3>
+                <p className="note">Each row is the same format at two versions, measured the same way. A revision is only worth keeping if the number moved.</p>
+                <ul className="al-cmp-list">
+                  {compared.map((f) => {
+                    const h = [...f.history].sort((a, b) => a.version - b.version);
+                    const from = h[0], to = h[h.length - 1];
+                    const d = to.score - from.score;
+                    return (
+                      <li key={f.key}>
+                        <span className="al-cmp-name"><i className="al-dot" style={{ background: color(f.formatId) }} />{f.name}</span>
+                        <span className="al-cmp-nums">v{from.version} {fmt1(from.score)} <span aria-hidden="true">&rarr;</span> v{to.version} {fmt1(to.score)}</span>
+                        <span className={d > 0 ? "al-cmp-up" : d < 0 ? "al-cmp-down" : "al-cmp-flat"}>{d > 0 ? "+" : ""}{fmt1(d)}</span>
+                        <span className="al-cmp-n">{from.testers} then {to.testers} testers with camera</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className="note">Two small samples differ by chance as well as by the change. Treat a move as a signal to test further, not proof the edit worked.</p>
+              </div>
+            );
+          })()}
         </section>
         {inspector ? recommendation : null}
       </div>

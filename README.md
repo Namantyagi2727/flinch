@@ -57,7 +57,16 @@ In the tester's browser: MediaPipe Face Landmarker (`src/tester/face.js`), with 
 | Business execution | B2B customer, per-study and monthly pricing above, paid tester panel |
 
 ## Demo
-Demo video: DEMO_LINK (recorded on the day). Live app: https://flinch-df48fc76.base44.app
+Demo video: https://drive.google.com/file/d/1dP7GYP9HYcUyzXLFZTAczqo6dXDb-pme/view?usp=sharing (recorded on the day). Live app: https://flinch-df48fc76.base44.app · LinkedIn post: https://lnkd.in/p/gKDZhyVm
+
+## The ads
+The four formats as finished video, in `assets/`:
+
+- `final-ad-*.mp4` — the **six-second** ads. These are the ones testers actually watched, so every score, flinch moment and ranking on the dashboard comes from these and only these.
+- `final-*-music.mp4` — **twelve-second** showcase cuts of the same four formats, four shots each, with a different licensed track per ad from VEED's free stock library. Made for showing people. **No tester has ever seen them**, and no number in the app comes from them.
+- `showcase-*.mp4` — the same twelve-second cuts with the footage's own room audio instead of music.
+
+`render/final-ad.mjs` builds the six-second ads and `render/showcase-ad.mjs` the longer cuts, both with ffmpeg from the clips in `assets/raw/` (not committed). The six-second format is deliberately fixed: the score averages exactly six measured seconds and the chart's shot bands are drawn at 0–2s, 2–4s and 4s on, so changing the length would make the sessions already collected incomparable.
 
 ## Run it yourself
 ```
@@ -68,6 +77,8 @@ npx base44@latest deploy
 npx base44@latest secrets set OASIS_API_KEY=...
 npm test
 ```
+`npm run build` is **not** a meaningful check on this project: without the Base44 app id injected it emits a bundle with none of the app's own code in it. To verify a build, run `npx base44@latest build --app-id <id>`.
+
 Oasis setup: see `oasis/README.md`. The build spec is [docs/SPEC-FINAL.md](docs/SPEC-FINAL.md); `docs/PLAN.md` and `docs/CONTRACT.md` describe an earlier direction and are superseded.
 
 Team: Naman (@Namantyagi2727), Khyati (@khyatithapliyal).
